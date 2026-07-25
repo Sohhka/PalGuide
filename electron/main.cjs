@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron')
 const path = require('node:path')
 const { importSave } = require('./save-import.cjs')
-const { editSave, editPlayer, readInventory, listChests, listBackups, restoreBackup, fixHostSave } = require('./save-edit.cjs')
+const { editSave, editPlayer, readInventory, listChests, readWorldMeta, renameWorld, readWorldOption, editWorldOption, listBackups, restoreBackup, fixHostSave } = require('./save-edit.cjs')
 
 const isDev = !!process.env.ELECTRON_DEV
 let win = null
@@ -190,6 +190,72 @@ ipcMain.handle('save:restore-backup', async (_e, payload) => {
 })
 
 // ----- Lecture de l'inventaire d'un joueur (à la demande, via palsav) -----
+// ----- Réglages du monde (WorldOption.sav) : lecture + écriture -----
+ipcMain.handle('save:world-option', async (_e, payload) => {
+  const { levelPath } = payload || {}
+  if (!levelPath) return { error: 'ERROR', detail: 'Paramètres manquants' }
+  try {
+    const data = await readWorldOption({ levelPath, readScript: pyScriptPath('read_world_option.py') })
+    return { ok: true, data }
+  } catch (e) {
+    const msg = String(e.message || e)
+    let code = 'ERROR'
+    if (msg.includes('PYTHON_MISSING')) code = 'PYTHON_MISSING'
+    else if (msg.includes('introuvable')) code = 'OPTION_MISSING'
+    return { error: code, detail: msg.slice(0, 500) }
+  }
+})
+
+ipcMain.handle('save:edit-world-option', async (_e, payload) => {
+  const { levelPath, settings } = payload || {}
+  if (!levelPath || !settings || !Object.keys(settings).length) return { error: 'ERROR', detail: 'Aucun réglage à écrire' }
+  try {
+    const out = await editWorldOption({ levelPath, settings, editScript: pyScriptPath('edit_save.py') })
+    return { ok: true, backupPath: out.backupPath, result: out.result }
+  } catch (e) {
+    const msg = String(e.message || e)
+    let code = 'ERROR'
+    if (msg.includes('PYTHON_MISSING')) code = 'PYTHON_MISSING'
+    else if (msg.includes('EBUSY') || msg.includes('EPERM') || msg.includes('EACCES')) code = 'FILE_BUSY'
+    else if (msg.includes('Vérification')) code = 'VERIFY_FAILED'
+    else if (msg.includes('introuvable')) code = 'OPTION_MISSING'
+    return { error: code, detail: msg.slice(0, 500) }
+  }
+})
+
+// ----- Nom de la partie (LevelMeta.sav) : lecture + renommage -----
+ipcMain.handle('save:world-meta', async (_e, payload) => {
+  const { levelPath } = payload || {}
+  if (!levelPath) return { error: 'ERROR', detail: 'Paramètres manquants' }
+  try {
+    const meta = await readWorldMeta({ levelPath, readScript: pyScriptPath('read_world_meta.py') })
+    return { ok: true, meta }
+  } catch (e) {
+    const msg = String(e.message || e)
+    let code = 'ERROR'
+    if (msg.includes('PYTHON_MISSING')) code = 'PYTHON_MISSING'
+    else if (msg.includes('introuvable')) code = 'META_MISSING'
+    return { error: code, detail: msg.slice(0, 500) }
+  }
+})
+
+ipcMain.handle('save:rename-world', async (_e, payload) => {
+  const { levelPath, name } = payload || {}
+  if (!levelPath || typeof name !== 'string' || !name.trim()) return { error: 'ERROR', detail: 'Nom manquant' }
+  try {
+    const out = await renameWorld({ levelPath, name: name.trim(), editScript: pyScriptPath('edit_save.py') })
+    return { ok: true, backupPath: out.backupPath, metaPath: out.metaPath }
+  } catch (e) {
+    const msg = String(e.message || e)
+    let code = 'ERROR'
+    if (msg.includes('PYTHON_MISSING')) code = 'PYTHON_MISSING'
+    else if (msg.includes('EBUSY') || msg.includes('EPERM') || msg.includes('EACCES')) code = 'FILE_BUSY'
+    else if (msg.includes('Vérification')) code = 'VERIFY_FAILED'
+    else if (msg.includes('introuvable')) code = 'META_MISSING'
+    return { error: code, detail: msg.slice(0, 500) }
+  }
+})
+
 // ----- Coffres du monde : liste tous les rangements de la carte + leur contenu -----
 ipcMain.handle('save:list-chests', async (_e, payload) => {
   const { levelPath } = payload || {}

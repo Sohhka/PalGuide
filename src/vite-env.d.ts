@@ -142,6 +142,46 @@ interface ListChestsResult {
   }
 }
 
+interface WorldOptionResult {
+  ok?: boolean
+  error?: 'PYTHON_MISSING' | 'OPTION_MISSING' | 'ERROR'
+  detail?: string
+  data?: {
+    settings: Record<string, { type: string; value: number | boolean | string | null; complex?: boolean }>
+    version?: number | null
+    optionPath?: string
+  }
+}
+
+interface EditWorldOptionResult {
+  ok?: boolean
+  error?: 'PYTHON_MISSING' | 'OPTION_MISSING' | 'FILE_BUSY' | 'VERIFY_FAILED' | 'ERROR'
+  detail?: string
+  backupPath?: string
+  result?: { verified: boolean; mismatches: unknown[] }
+}
+
+interface WorldMetaResult {
+  ok?: boolean
+  error?: 'PYTHON_MISSING' | 'META_MISSING' | 'ERROR'
+  detail?: string
+  meta?: {
+    worldName: string | null
+    hostPlayerName: string | null
+    hostPlayerLevel: number | null
+    inGameDay: number | null
+    metaPath?: string
+  }
+}
+
+interface RenameWorldResult {
+  ok?: boolean
+  error?: 'PYTHON_MISSING' | 'META_MISSING' | 'FILE_BUSY' | 'VERIFY_FAILED' | 'ERROR'
+  detail?: string
+  backupPath?: string
+  metaPath?: string
+}
+
 interface BackupEntry {
   path: string
   targetName: string
@@ -202,6 +242,10 @@ interface ElectronAPI {
   readInventory: (payload: { levelPath: string; uid: string }) => Promise<ReadInventoryResult>
   listBackups: (payload: { levelPath: string }) => Promise<ListBackupsResult>
   listChests: (levelPath: string) => Promise<ListChestsResult>
+  worldMeta: (levelPath: string) => Promise<WorldMetaResult>
+  renameWorld: (payload: { levelPath: string; name: string }) => Promise<RenameWorldResult>
+  worldOption: (levelPath: string) => Promise<WorldOptionResult>
+  editWorldOption: (payload: { levelPath: string; settings: Record<string, number | boolean | string> }) => Promise<EditWorldOptionResult>
   restoreBackup: (payload: { backupPath: string }) => Promise<RestoreBackupResult>
   fixHostSave: (payload: { levelPath: string; uid1: string; uid2: string }) => Promise<FixHostResult>
 }

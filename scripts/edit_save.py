@@ -16,7 +16,7 @@
 #
 # La (dé)compression .sav <-> GVAS est faite côté Node ; ce script ne touche qu'au GVAS.
 # On stubbe 'palooz' (compresseur Oodle natif de palsav) : inutile ici, jamais appelé.
-import sys, os, json, types, copy, uuid
+import sys, os, json, types, copy, uuid, struct
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")  # noms de statut en japonais -> stdout UTF-8
@@ -171,6 +171,9 @@ def index_chars(gvas):
 
 # --- Champs racine SaveData (player.sav) ---
 SAVEDATA_INT = {"TechnologyPoint", "bossTechnologyPoint"}
+# Champs texte de la racine SaveData. WorldName vit dans LevelMeta.sav : c'est le
+# nom de la partie affiché par le jeu dans la liste des sauvegardes.
+SAVEDATA_STR = {"WorldName", "HostPlayerName"}
 RECIPE_FIELD = "UnlockedRecipeTechnologyNames"
 
 def _load_tech_list():
@@ -185,6 +188,12 @@ def _name_array_prop(values):
     return {"array_type": "NameProperty", "id": None, "value": {"values": list(values)}, "type": "ArrayProperty"}
 
 def set_savedata(sd, field, value):
+    if field in SAVEDATA_STR:
+        if field in sd and sd[field].get("type") == "StrProperty":
+            sd[field]["value"] = str(value)
+        else:
+            sd[field] = _str(value)
+        return str(value)
     if field in SAVEDATA_INT:
         if field in sd:
             sd[field]["value"] = int(value)
@@ -203,6 +212,57 @@ def set_savedata(sd, field, value):
         sd[field] = _name_array_prop(value)
         return len(value)
     raise ValueError(f"Champ SaveData non supporté : {field}")
+
+# --- Réglages du monde (WorldOption.sav : OptionWorldData > Settings) ---------
+# Structure plate de ~119 propriétés simples (float / int / bool / enum / str).
+# On écrit en respectant le type UE déjà présent : jamais de changement de type.
+def _wo_settings(gvas):
+    try:
+        return gvas.properties["OptionWorldData"]["value"]["Settings"]["value"]
+    except Exception:
+        return None
+
+def _f32(v):
+    """Arrondit à la précision réellement stockée par le GVAS (float 32 bits).
+    Sans ça, écrire 66.6 relit 66.5999984741211 et la vérification échouerait."""
+    return struct.unpack("<f", struct.pack("<f", float(v)))[0]
+
+def set_world_option(st, field, value):
+    cur = st.get(field)
+    if cur is None:
+        raise KeyError(f"Réglage inconnu : {field}")
+    t = cur.get("type")
+    if t == "FloatProperty":
+        cur["value"] = _f32(value)
+    elif t in ("IntProperty", "Int64Property"):
+        cur["value"] = int(value)
+    elif t == "BoolProperty":
+        cur["value"] = bool(value)
+    elif t == "StrProperty":
+        cur["value"] = str(value)
+    elif t == "NameProperty":
+        cur["value"] = str(value)
+    elif t == "EnumProperty":
+        # on conserve le préfixe d'énumération existant (EPalXxx::Valeur)
+        inner = cur.get("value") or {}
+        etype = inner.get("type") or ""
+        v = str(value)
+        if etype and "::" not in v:
+            v = f"{etype}::{v}"
+        inner["value"] = v
+        cur["value"] = inner
+    else:
+        raise ValueError(f"Type de réglage non supporté : {field} ({t})")
+    return read_world_option(st, field)
+
+def read_world_option(st, field):
+    cur = st.get(field)
+    if cur is None:
+        return None
+    v = cur.get("value")
+    if isinstance(v, dict):
+        return v.get("value")
+    return v
 
 def read_savedata(sd, field):
     if field in ("UnlockAllTech", RECIPE_FIELD):
@@ -594,6 +654,7 @@ def main():
     create_specs = edits.get("createPals", [])
     guild_admin = edits.get("guildAdmin")
     unlock_chests = bool(edits.get("unlockChests"))
+    world_option = edits.get("worldOption") or {}
 
     data = open(gvas_in, "rb").read()
     need_char = bool(char_edits)
@@ -669,6 +730,17 @@ def main():
     if need_guild:
         guild_result = set_guild_admin(gvas, guild_admin["newAdminUid"])
         applied.append({"kind": "guildAdmin", "result": guild_result})
+
+    # --- réglages du monde (WorldOption.sav) ---
+    wo_changes = {}
+    if world_option:
+        st = _wo_settings(gvas)
+        if st is None:
+            applied.append({"kind": "worldOption", "result": {"error": "no_settings"}})
+        else:
+            for field, value in world_option.items():
+                wo_changes[field] = set_world_option(st, field, value)
+            applied.append({"kind": "worldOption", "changes": wo_changes})
 
     # --- déverrouillage des coffres/étals privés (Level.sav) ---
     unlock_result = None
@@ -756,6 +828,18 @@ def main():
                      for g in groups2 if "admin_player_uid" in g["value"]["RawData"]["value"])
             if not ok:
                 verified = False; mismatches.append({"guildAdmin": "not_applied"})
+    if wo_changes:
+        st2 = _wo_settings(gvas2)
+        for field, want in wo_changes.items():
+            got = read_world_option(st2, field) if st2 is not None else None
+            if isinstance(want, float) and isinstance(got, (int, float)):
+                # comparaison en précision 32 bits + tolérance relative
+                same = abs(float(got) - _f32(want)) <= max(1e-6, abs(float(want)) * 1e-6)
+            else:
+                same = got == want
+            if not same:
+                verified = False
+                mismatches.append({"worldOption": field, "want": want, "got": got})
     if need_unlock:
         remaining = count_remaining_locks(gvas2)
         if remaining:

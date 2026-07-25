@@ -152,6 +152,70 @@ async function editPlayer({ levelPath, uid, instanceId, charSet, saveData, makeG
 }
 
 /** Lit l'inventaire principal d'un joueur (via palsav), depuis le Level.sav courant. */
+/** Chemin du LevelMeta.sav (nom de la partie) à côté du Level.sav. */
+function findLevelMeta(levelPath) {
+  const dir = path.dirname(levelPath)
+  for (const f of fs.readdirSync(dir)) {
+    if (f.toLowerCase() === 'levelmeta.sav') return path.join(dir, f)
+  }
+  return null
+}
+
+/** Lit les métadonnées du monde (nom de la partie, hôte, jour). */
+async function readWorldMeta({ levelPath, readScript }) {
+  const meta = findLevelMeta(levelPath)
+  if (!meta) throw new Error('LevelMeta.sav introuvable à côté du Level.sav')
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'palguide-meta-'))
+  const mg = path.join(tmpDir, 'meta.gvas')
+  try {
+    fs.writeFileSync(mg, await decompressSav(fs.readFileSync(meta)))
+    return { ...JSON.parse(await runPython(readScript, [mg])), metaPath: meta }
+  } finally {
+    try { fs.unlinkSync(mg) } catch { /* */ }
+    try { fs.rmdirSync(tmpDir) } catch { /* */ }
+  }
+}
+
+/** Chemin du WorldOption.sav (réglages du monde) à côté du Level.sav. */
+function findWorldOption(levelPath) {
+  const dir = path.dirname(levelPath)
+  for (const f of fs.readdirSync(dir)) {
+    if (f.toLowerCase() === 'worldoption.sav') return path.join(dir, f)
+  }
+  return null
+}
+
+/** Lit les 119 réglages du monde. */
+async function readWorldOption({ levelPath, readScript }) {
+  const wo = findWorldOption(levelPath)
+  if (!wo) throw new Error('WorldOption.sav introuvable à côté du Level.sav')
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'palguide-wopt-'))
+  const wg = path.join(tmpDir, 'wopt.gvas')
+  try {
+    fs.writeFileSync(wg, await decompressSav(fs.readFileSync(wo)))
+    return { ...JSON.parse(await runPython(readScript, [wg])), optionPath: wo }
+  } finally {
+    try { fs.unlinkSync(wg) } catch { /* */ }
+    try { fs.rmdirSync(tmpDir) } catch { /* */ }
+  }
+}
+
+/** Écrit des réglages du monde. Backup + vérification. */
+async function editWorldOption({ levelPath, settings, editScript }) {
+  const wo = findWorldOption(levelPath)
+  if (!wo) throw new Error('WorldOption.sav introuvable à côté du Level.sav')
+  const r = await editSave({ savPath: wo, edits: { worldOption: settings }, editScript })
+  return { ...r, optionPath: wo }
+}
+
+/** Renomme la partie (WorldName de LevelMeta.sav). Backup + vérification. */
+async function renameWorld({ levelPath, name, editScript }) {
+  const meta = findLevelMeta(levelPath)
+  if (!meta) throw new Error('LevelMeta.sav introuvable à côté du Level.sav')
+  const r = await editSave({ savPath: meta, edits: { saveData: { WorldName: String(name) } }, editScript })
+  return { ...r, metaPath: meta }
+}
+
 /** Liste tous les coffres/rangements de la carte et leur contenu (Level.sav seul). */
 async function listChests({ levelPath, listScript }) {
   if (!fs.existsSync(levelPath)) throw new Error('Fichier introuvable : ' + levelPath)
@@ -286,4 +350,4 @@ async function fixHostSave({ levelPath, uid1, uid2, editScript }) {
   }
 }
 
-module.exports = { compressSav, editSave, editPlayer, readInventory, listChests, listBackups, restoreBackup, fixHostSave, savTypeFor, findPlayerSav }
+module.exports = { compressSav, editSave, editPlayer, readInventory, listChests, readWorldMeta, renameWorld, readWorldOption, editWorldOption, listBackups, restoreBackup, fixHostSave, savTypeFor, findPlayerSav }

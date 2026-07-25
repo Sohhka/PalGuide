@@ -1,7 +1,7 @@
 {
   "name": "palguide",
   "private": true,
-  "version": "1.0.5",
+  "version": "1.0.6",
   "type": "module",
   "description": "PalGuide — compagnon Palworld 1.0 : Paldex, Breeding, Capture, Team Builder (FR)",
   "author": "PalGuide",
@@ -89,6 +89,14 @@
       {
         "from": "scripts/list_chests.py",
         "to": "list_chests.py"
+      },
+      {
+        "from": "scripts/read_world_meta.py",
+        "to": "read_world_meta.py"
+      },
+      {
+        "from": "scripts/read_world_option.py",
+        "to": "read_world_option.py"
       },
       {
         "from": "scripts/fix_host_save.py",

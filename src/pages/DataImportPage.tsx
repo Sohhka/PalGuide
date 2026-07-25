@@ -19,6 +19,7 @@ import {
   RefreshCw,
   LockOpen,
   Boxes,
+  Sliders,
 } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { PalIcon } from '../components/PalIcon'
@@ -32,6 +33,8 @@ import { CreatePalModal } from '../components/CreatePalModal'
 import { FixHostModal } from '../components/FixHostModal'
 import { UnlockChestsModal } from '../components/UnlockChestsModal'
 import { WorldChestsModal } from '../components/WorldChestsModal'
+import { RenameWorldModal } from '../components/RenameWorldModal'
+import { WorldOptionsModal } from '../components/WorldOptionsModal'
 import { palByKey } from '../data'
 import { useStore } from '../store/useStore'
 import { resolveImport, LOCATION_LABEL, ivTotal, palsOfPlayer } from '../lib/savedata'
@@ -61,6 +64,8 @@ export function DataImportPage() {
   const [fixingHost, setFixingHost] = useState(false)
   const [unlockingChests, setUnlockingChests] = useState(false)
   const [worldChests, setWorldChests] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const [worldOpts, setWorldOpts] = useState(false)
   const [restoring, setRestoring] = useState(false)
 
   const currentPlayer = useMemo(
@@ -156,6 +161,16 @@ export function DataImportPage() {
               {canEdit && multiplayer && (
                 <button className="btn" onClick={() => setFixingHost(true)} title="Jouer en solo une save multijoueur (échange de GUID)">
                   <ArrowLeftRight size={15} /> Solo depuis multi
+                </button>
+              )}
+              {canEdit && (
+                <button className="btn" onClick={() => setRenaming(true)} title="Renommer la partie (nom affiché par le jeu)">
+                  <Pencil size={15} /> Renommer la partie
+                </button>
+              )}
+              {canEdit && (
+                <button className="btn" onClick={() => setWorldOpts(true)} title="Modifier les réglages de la partie (XP, capture, vitesse de travail…)">
+                  <Sliders size={15} /> Réglages du monde
                 </button>
               )}
               {canEdit && (
@@ -355,6 +370,12 @@ export function DataImportPage() {
       )}
       {worldChests && canEdit && importedSave?.levelPath && (
         <WorldChestsModal levelPath={importedSave.levelPath} onClose={() => setWorldChests(false)} />
+      )}
+      {renaming && canEdit && importedSave?.levelPath && (
+        <RenameWorldModal levelPath={importedSave.levelPath} onClose={() => setRenaming(false)} />
+      )}
+      {worldOpts && canEdit && importedSave?.levelPath && (
+        <WorldOptionsModal levelPath={importedSave.levelPath} onClose={() => setWorldOpts(false)} />
       )}
     </>
   )
