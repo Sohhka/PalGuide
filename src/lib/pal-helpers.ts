@@ -68,3 +68,24 @@ export function palMatches(pal: Pal, query: string): boolean {
 export function formatNumber(n: number): string {
   return n.toLocaleString('fr-FR')
 }
+
+/**
+ * Confiance (FriendshipPoint) : points requis par palier 0..10.
+ * Table officielle du jeu (game_data/friendship.json). Palier 10 = barre pleine.
+ */
+export const TRUST_THRESHOLDS = [0, 6000, 13000, 21000, 30000, 40000, 55000, 80000, 110000, 150000, 200000]
+export const TRUST_MAX_RANK = TRUST_THRESHOLDS.length - 1
+
+/** Palier de confiance (0..10) correspondant à un nombre de points. */
+export function trustRank(points: number): number {
+  const p = Number(points) || 0
+  let r = 0
+  for (let i = 0; i < TRUST_THRESHOLDS.length; i++) if (p >= TRUST_THRESHOLDS[i]) r = i
+  return r
+}
+
+/** Points à écrire pour atteindre exactement un palier (0..10). */
+export function trustPoints(rank: number): number {
+  const r = Math.max(0, Math.min(TRUST_MAX_RANK, Math.round(rank) || 0))
+  return TRUST_THRESHOLDS[r]
+}

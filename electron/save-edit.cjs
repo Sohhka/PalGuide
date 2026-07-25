@@ -152,6 +152,20 @@ async function editPlayer({ levelPath, uid, instanceId, charSet, saveData, makeG
 }
 
 /** Lit l'inventaire principal d'un joueur (via palsav), depuis le Level.sav courant. */
+/** Liste tous les coffres/rangements de la carte et leur contenu (Level.sav seul). */
+async function listChests({ levelPath, listScript }) {
+  if (!fs.existsSync(levelPath)) throw new Error('Fichier introuvable : ' + levelPath)
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'palguide-chests-'))
+  const lg = path.join(tmpDir, 'level.gvas')
+  try {
+    fs.writeFileSync(lg, await decompressSav(fs.readFileSync(levelPath)))
+    return JSON.parse(await runPython(listScript, [lg]))
+  } finally {
+    try { fs.unlinkSync(lg) } catch { /* */ }
+    try { fs.rmdirSync(tmpDir) } catch { /* */ }
+  }
+}
+
 async function readInventory({ levelPath, uid, readScript }) {
   const psav = findPlayerSav(levelPath, uid)
   if (!psav) throw new Error('Fichier de sauvegarde du joueur introuvable (Players/…)')
@@ -272,4 +286,4 @@ async function fixHostSave({ levelPath, uid1, uid2, editScript }) {
   }
 }
 
-module.exports = { compressSav, editSave, editPlayer, readInventory, listBackups, restoreBackup, fixHostSave, savTypeFor, findPlayerSav }
+module.exports = { compressSav, editSave, editPlayer, readInventory, listChests, listBackups, restoreBackup, fixHostSave, savTypeFor, findPlayerSav }

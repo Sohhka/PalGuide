@@ -56,6 +56,8 @@ interface CreatePalOp {
   soulAtk?: number
   soulDef?: number
   soulWork?: number
+  /** Confiance en points (FriendshipPoint) */
+  trust?: number
 }
 
 interface EditPlayerResult {
@@ -113,6 +115,33 @@ interface ReadInventoryResult {
   inventory?: { containerId: string; slotNum: number; slots: InventorySlot[]; error?: string }
 }
 
+/** Un rangement de la carte (coffre, coffre de guilde, machine, butin du monde). */
+interface WorldChest {
+  containerId: string
+  name: string
+  model: string | null
+  guild: number
+  guildName: string | null
+  base: number | null
+  x: number | null
+  y: number | null
+  z: number | null
+  slotNum: number
+  used: number
+  cat: 'storage' | 'guild' | 'production' | 'world'
+  items: InventorySlot[]
+}
+
+interface ListChestsResult {
+  ok?: boolean
+  error?: 'PYTHON_MISSING' | 'FILE_BUSY' | 'FILE_MISSING' | 'ERROR'
+  detail?: string
+  data?: {
+    guilds: { i: number; name: string | null; chests: number }[]
+    chests: WorldChest[]
+  }
+}
+
 interface BackupEntry {
   path: string
   targetName: string
@@ -154,7 +183,13 @@ interface ElectronAPI {
   reimportSave: (levelPath: string) => Promise<ImportSaveResult>
   editSave: (payload: {
     levelPath: string
-    edits: { pals?: PalEditOp[]; saveData?: Record<string, number>; inventory?: InventoryOp[]; createPals?: CreatePalOp[]; unlockChests?: boolean }
+    edits: {
+      pals?: PalEditOp[]
+      saveData?: Record<string, number>
+      inventory?: InventoryOp[]
+      createPals?: CreatePalOp[]
+      unlockChests?: boolean
+    }
   }) => Promise<EditSaveResult>
   editPlayer: (payload: {
     levelPath: string
@@ -166,6 +201,7 @@ interface ElectronAPI {
   }) => Promise<EditPlayerResult>
   readInventory: (payload: { levelPath: string; uid: string }) => Promise<ReadInventoryResult>
   listBackups: (payload: { levelPath: string }) => Promise<ListBackupsResult>
+  listChests: (levelPath: string) => Promise<ListChestsResult>
   restoreBackup: (payload: { backupPath: string }) => Promise<RestoreBackupResult>
   fixHostSave: (payload: { levelPath: string; uid1: string; uid2: string }) => Promise<FixHostResult>
 }

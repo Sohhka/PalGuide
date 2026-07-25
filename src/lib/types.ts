@@ -133,6 +133,7 @@ export interface ImportedPal {
   nickname: string | null
   iv: { hp: number; melee: number; shot: number; defense: number }
   souls?: { hp: number; atk: number; def: number; work: number } // âmes (Statue du Pouvoir), 0..20
+  trust?: number // Confiance (FriendshipPoint) : 0..200000, cf. TRUST_THRESHOLDS
   passives: string[]
   activeSkills?: string[] // compétences actives équipées (assets, ex. "PowerBall")
   location: PalLocation

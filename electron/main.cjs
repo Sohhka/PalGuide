@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron')
 const path = require('node:path')
 const { importSave } = require('./save-import.cjs')
-const { editSave, editPlayer, readInventory, listBackups, restoreBackup, fixHostSave } = require('./save-edit.cjs')
+const { editSave, editPlayer, readInventory, listChests, listBackups, restoreBackup, fixHostSave } = require('./save-edit.cjs')
 
 const isDev = !!process.env.ELECTRON_DEV
 let win = null
@@ -190,6 +190,23 @@ ipcMain.handle('save:restore-backup', async (_e, payload) => {
 })
 
 // ----- Lecture de l'inventaire d'un joueur (à la demande, via palsav) -----
+// ----- Coffres du monde : liste tous les rangements de la carte + leur contenu -----
+ipcMain.handle('save:list-chests', async (_e, payload) => {
+  const { levelPath } = payload || {}
+  if (!levelPath) return { error: 'ERROR', detail: 'Paramètres manquants' }
+  try {
+    const data = await listChests({ levelPath, listScript: pyScriptPath('list_chests.py') })
+    return { ok: true, data }
+  } catch (e) {
+    const msg = String(e.message || e)
+    let code = 'ERROR'
+    if (msg.includes('PYTHON_MISSING')) code = 'PYTHON_MISSING'
+    else if (msg.includes('EBUSY') || msg.includes('EPERM') || msg.includes('EACCES')) code = 'FILE_BUSY'
+    else if (msg.includes('introuvable')) code = 'FILE_MISSING'
+    return { error: code, detail: msg.slice(0, 500) }
+  }
+})
+
 ipcMain.handle('save:read-inventory', async (_e, payload) => {
   const { levelPath, uid } = payload || {}
   if (!levelPath || !uid) return { error: 'ERROR', detail: 'Paramètres manquants' }

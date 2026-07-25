@@ -60,6 +60,16 @@ BYTE_FIELDS = {
     "Level", "Rank", "Rank_HP", "Rank_Attack", "Rank_Defence", "Rank_CraftSpeed",
 }
 
+# IntProperty (int32) : la valeur est directement sous ['value'] (pas de dict imbriqué).
+# FriendshipPoint = niveau de Confiance (0..200000, palier 10 = barre pleine).
+INT_FIELDS = {"FriendshipPoint"}
+
+# Champs de confiance hérités du Pal modèle lors d'une création (compteurs internes).
+FRIENDSHIP_EXTRA_FIELDS = (
+    "FriendshipBasecampSec", "FriendshipOtomoSec", "FriendshipActiveOtomoSec",
+    "bFavoriteChangedByFriendship",
+)
+
 def _status_entry(sp, name):
     """Retourne l'entrée {StatusName, StatusPoint} de GotStatusPointList pour `name`, ou None."""
     lst = sp.get("GotStatusPointList", {}).get("value", {}).get("values")
@@ -84,6 +94,12 @@ def set_field(sp, field, value):
             sp[field]["value"]["value"] = int(value)
         else:
             sp[field] = _byte(value)
+        return int(value)
+    if field in INT_FIELDS:
+        if field in sp:
+            sp[field]["value"] = int(value)
+        else:
+            sp[field] = _int(value)
         return int(value)
     if field == "Exp":
         if field in sp:
@@ -121,7 +137,14 @@ def read_field(sp, field):
     if field not in sp:
         return None
     if field in BYTE_FIELDS:
+        # garde-fou : un champ écrit avec le mauvais type UE serait ignoré par le jeu
+        if sp[field].get("type") != "ByteProperty":
+            return None
         return sp[field]["value"]["value"]
+    if field in INT_FIELDS:
+        if sp[field].get("type") != "IntProperty":
+            return None
+        return sp[field]["value"]
     if field == "Exp":
         return sp[field]["value"]
     if field == "Gender":
@@ -440,6 +463,16 @@ def create_pals(gvas, specs):
                 set_field(sp, f, val)
             elif f in sp:
                 del sp[f]
+        # Confiance : idem, on normalise (0 -> champ retiré, comme un Pal naturel) et on
+        # purge les compteurs internes hérités du Pal modèle.
+        trust = int(spec.get("trust", 0) or 0)
+        if trust > 0:
+            set_field(sp, "FriendshipPoint", trust)
+        elif "FriendshipPoint" in sp:
+            del sp["FriendshipPoint"]
+        for f in FRIENDSHIP_EXTRA_FIELDS:
+            if f in sp:
+                del sp[f]
         if spec.get("gender"): set_field(sp, "Gender", spec["gender"])
         if spec.get("nickname"): set_field(sp, "NickName", spec["nickname"])
         set_field(sp, "PassiveSkillList", spec.get("passives", []))
@@ -468,20 +501,20 @@ def create_pals(gvas, specs):
 # ---------------------------------------------------------------------------
 # Déverrouillage des coffres/étals privés (MapObjectSaveData)
 #
-# Le verrou privé d'un coffre est stocké dans `private_lock_player_uid` :
-#   - GUID d'un joueur  -> coffre verrouillé (accessible seulement à lui)
-#   - GUID zéro          -> accessible à toute la guilde
-# Les étals (booth) ont en plus un octet `is_private_lock` (0/1).
-# On remet ces deux champs à « accessible à tous » partout dans la carte.
+# Deux verrous distincts, tous deux traités ici :
+#   1) verrou privé  : `private_lock_player_uid` (GUID du joueur, zéro = ouvert à
+#      la guilde) + l'octet `is_private_lock` des étals.
+#   2) verrou par mot de passe : module PasswordLock (`lock_state`, `password`,
+#      `player_infos`) -> on efface le mot de passe et l'état.
 # ---------------------------------------------------------------------------
 def unlock_all_map_objects(gvas):
     wsd = gvas.properties["worldSaveData"]["value"]
     mo = wsd.get("MapObjectSaveData")
     if not mo:
-        return {"scanned": 0, "unlocked": 0, "byType": {}}
+        return {"scanned": 0, "unlocked": 0, "passwords": 0, "byType": {}}
     # On compte les OBJETS distincts (un étal a les deux champs de verrou : on ne
     # veut pas le compter deux fois). `scanned` = objets porteurs d'un verrou.
-    stats = {"scanned": 0, "unlocked": 0}
+    stats = {"scanned": 0, "unlocked": 0, "passwords": 0}
     by_type = {}
 
     def walk(o, ctype=None):
@@ -498,6 +531,20 @@ def unlock_all_map_objects(gvas):
                 if o["is_private_lock"]:
                     o["is_private_lock"] = 0
                     changed = True
+            # Verrou par mot de passe (module PasswordLock). Attention : l'état
+            # NATUREL d'un coffre sans mot de passe est lock_state=1 + password
+            # vide (138 cas dans une save réelle) -> lock_state 1 = déverrouillé.
+            # On n'intervient donc QUE si un mot de passe est réellement défini,
+            # et on rétablit exactement cet état naturel.
+            if "password" in o and "lock_state" in o:
+                has_lock = True
+                if o.get("password"):
+                    o["password"] = ""
+                    o["lock_state"] = 1
+                    if isinstance(o.get("player_infos"), list):
+                        o["player_infos"] = []
+                    changed = True
+                    stats["passwords"] += 1
             if has_lock:
                 stats["scanned"] += 1
             if changed:
@@ -510,10 +557,11 @@ def unlock_all_map_objects(gvas):
                 walk(i, ctype)
 
     walk(mo["value"])
-    return {"scanned": stats["scanned"], "unlocked": stats["unlocked"], "byType": by_type}
+    return {"scanned": stats["scanned"], "unlocked": stats["unlocked"],
+            "passwords": stats["passwords"], "byType": by_type}
 
 def count_remaining_locks(gvas):
-    """Compte les verrous privés encore actifs (pour la vérification post-écriture)."""
+    """Compte les verrous encore actifs (pour la vérification post-écriture)."""
     wsd = gvas.properties["worldSaveData"]["value"]
     mo = wsd.get("MapObjectSaveData")
     if not mo:
@@ -525,6 +573,8 @@ def count_remaining_locks(gvas):
             if "private_lock_player_uid" in o and str(o["private_lock_player_uid"]).lower() != ZERO_GUID:
                 rem["n"] += 1
             if o.get("is_private_lock"):
+                rem["n"] += 1
+            if "password" in o and "lock_state" in o and o.get("password"):
                 rem["n"] += 1
             for v in o.values():
                 walk(v)

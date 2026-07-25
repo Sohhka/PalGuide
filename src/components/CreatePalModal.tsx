@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { X, Sparkles, Loader2, AlertTriangle, Check, ShieldAlert, Star, Search, Plus, Trash2 } from 'lucide-react'
 import { palsSortedByDex, palByKey, standardPassives } from '../data'
 import { PalIcon } from './PalIcon'
-import { palMatches } from '../lib/pal-helpers'
+import { palMatches, trustPoints, TRUST_MAX_RANK } from '../lib/pal-helpers'
+import { TrustRow } from './TrustRow'
 import type { SavePlayer } from '../lib/types'
 
 const MAX_PASSIVES = 4
@@ -37,6 +38,7 @@ export function CreatePalModal({
   const [soulAtk, setSoulAtk] = useState(0)
   const [soulDef, setSoulDef] = useState(0)
   const [soulWork, setSoulWork] = useState(0)
+  const [trustRk, setTrustRk] = useState(0)
   const [quantity, setQuantity] = useState(1)
 
   const [saving, setSaving] = useState(false)
@@ -44,10 +46,11 @@ export function CreatePalModal({
     { ok: true; count: number; requested: number; full: boolean } | { ok: false; msg: string } | null
   >(null)
 
+  // TOUTES les espèces, variantes incluses (Noct, Cryst, Terra, Aqua, Ignis, Lux…).
+  // La grille défile : pas de troncature, sinon les Pals de dex élevé sont inatteignables.
   const results = useMemo(() => {
-    const list = palsSortedByDex.filter((p) => !p.key.includes('_')) // espèces de base
-    if (!q.trim()) return list.slice(0, 60)
-    return list.filter((p) => palMatches(p, q)).slice(0, 60)
+    if (!q.trim()) return palsSortedByDex
+    return palsSortedByDex.filter((p) => palMatches(p, q))
   }, [q])
 
   const availablePassives = useMemo(() => standardPassives.filter((p) => !passives.includes(p.key)), [passives])
@@ -71,6 +74,7 @@ export function CreatePalModal({
         rank: clamp(stars, 0, 4) + 1,
         soulHp: clamp(soulHp, 0, MAX_SOUL), soulAtk: clamp(soulAtk, 0, MAX_SOUL),
         soulDef: clamp(soulDef, 0, MAX_SOUL), soulWork: clamp(soulWork, 0, MAX_SOUL),
+        trust: trustPoints(trustRk),
       }
       const res = await window.electronAPI.editSave({
         levelPath,
@@ -123,7 +127,10 @@ export function CreatePalModal({
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-faint)]" />
               <input className="input pl-9" placeholder="Rechercher une espèce…" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <div className="grid max-h-44 grid-cols-2 gap-1 overflow-y-auto sm:grid-cols-3">
+            <div className="mb-1 text-[11px] text-[var(--color-faint)]">
+              {results.length} espèce{results.length > 1 ? 's' : ''}{!q.trim() && ' (variantes incluses : Noct, Cryst, Terra, Aqua…)'}
+            </div>
+            <div className="grid max-h-60 grid-cols-2 gap-1 overflow-y-auto sm:grid-cols-3">
               {results.map((p) => (
                 <button key={p.key} onClick={() => setSpeciesKey(p.key)}
                   className={`flex items-center gap-2 border px-2 py-1.5 text-left ${speciesKey === p.key ? 'border-[var(--color-brand)] bg-[var(--color-surface-2)]' : 'border-transparent hover:bg-[var(--color-surface)]'}`}>
@@ -160,6 +167,11 @@ export function CreatePalModal({
                   <SoulRow label="Défense" value={soulDef} onChange={setSoulDef} />
                   <SoulRow label="Vit. travail" value={soulWork} onChange={setSoulWork} />
                 </div>
+              </div>
+
+              <div>
+                <div className="hud-h mb-2 text-sm">Confiance <span className="text-xs font-normal text-[var(--color-faint)]">Pêche de l'amitié · palier 0–{TRUST_MAX_RANK}</span></div>
+                <TrustRow value={trustRk} onChange={setTrustRk} />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">

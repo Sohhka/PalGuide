@@ -48,6 +48,7 @@ interface RawImport {
     nickname: string | null
     iv: { hp: number; melee: number; shot: number; defense: number }
     souls?: { hp: number; atk: number; def: number; work: number }
+    trust?: number
     passives: string[]
     activeSkills?: string[]
     location: PalLocation

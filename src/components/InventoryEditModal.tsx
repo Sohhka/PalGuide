@@ -127,12 +127,22 @@ export function InventoryEditModal({
         setResult({ ok: false, msg: (MSG[res.error] ?? MSG.ERROR) + (res.detail ? `\n${res.detail}` : '') })
         return
       }
+      const inv = res.result?.applied?.find((a) => a.kind === 'inventory') as
+        | { changes?: Array<{ action?: string; result?: string; slotIndex?: number }> }
+        | undefined
+      const changes = inv?.changes ?? []
       // filet de sécurité : signale d'éventuels ajouts non écrits faute de place
-      const inv = res.result?.applied?.find((a) => a.kind === 'inventory') as { changes?: Array<{ result?: string }> } | undefined
-      const skipped = (inv?.changes ?? []).filter((c) => c.result === 'container_full').length
-      // resynchronise l'état "original" sur les valeurs enregistrées (les ajouts deviennent des slots existants)
+      const skipped = changes.filter((c) => c.result === 'container_full').length
+      // Resynchronise sur l'état réellement écrit : les ajouts reçoivent leur
+      // emplacement définitif (sans ça, un 2e enregistrement les dupliquerait).
+      const addedSlots = changes.filter((c) => c.action === 'add' && c.result == null && c.slotIndex != null)
+        .map((c) => c.slotIndex!)
+      let k = 0
+      const settled = rows.map((r) => (r.slotIndex == null && k < addedSlots.length ? { ...r, slotIndex: addedSlots[k++] } : r))
+        .filter((r) => r.slotIndex != null)
+      setRows(settled)
       setResult({ ok: true, backupPath: res.backupPath, skipped })
-      setOriginal(rows.map((r) => ({ ...r })))
+      setOriginal(settled.map((r) => ({ ...r })))
     } catch (e) {
       setResult({ ok: false, msg: String((e as Error).message) })
     } finally {

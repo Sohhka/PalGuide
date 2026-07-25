@@ -195,6 +195,18 @@ export const useStore = create<AppState>()(
         })),
       deleteNote: (id) => set((s) => ({ notes: s.notes.filter((n) => n.id !== id) })),
     }),
-    { name: 'palguide-v1' },
+    {
+      name: 'palguide-v1',
+      // v2 : les Pals importés portent désormais `trust` (Confiance) et `souls`.
+      // Une save importée par une version antérieure ne les contient pas ; les
+      // lire comme « 0 » afficherait une confiance fausse et un enregistrement
+      // pourrait ABAISSER la vraie valeur. On force donc un ré-import unique.
+      version: 2,
+      migrate: (state, from) => {
+        const s = (state ?? {}) as Partial<AppState>
+        if (from < 2) return { ...s, importedSave: null, selectedPlayerUid: null, lastRefresh: null } as AppState
+        return s as AppState
+      },
+    },
   ),
 )

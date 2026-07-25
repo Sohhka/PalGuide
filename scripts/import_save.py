@@ -327,6 +327,8 @@ def extract(level_path, player_paths):
                 "shot": scalar(sp.get("Talent_Shot", {})) if isinstance(scalar(sp.get("Talent_Shot", {})), int) else 0,
                 "defense": scalar(sp.get("Talent_Defense", {})) if isinstance(scalar(sp.get("Talent_Defense", {})), int) else 0,
             },
+            # Confiance (FriendshipPoint, IntProperty) : absent = 0
+            "trust": scalar(sp.get("FriendshipPoint", {})) if isinstance(scalar(sp.get("FriendshipPoint", {})), int) else 0,
             # âmes de Pal (Statue du Pouvoir) : Rank_* (octets 0..20), absents si 0
             "souls": {
                 "hp": scalar(sp.get("Rank_HP", {})) if isinstance(scalar(sp.get("Rank_HP", {})), int) else 0,

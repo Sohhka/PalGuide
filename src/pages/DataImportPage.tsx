@@ -18,6 +18,7 @@ import {
   ArrowLeftRight,
   RefreshCw,
   LockOpen,
+  Boxes,
 } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { PalIcon } from '../components/PalIcon'
@@ -30,6 +31,7 @@ import { RestoreBackupModal } from '../components/RestoreBackupModal'
 import { CreatePalModal } from '../components/CreatePalModal'
 import { FixHostModal } from '../components/FixHostModal'
 import { UnlockChestsModal } from '../components/UnlockChestsModal'
+import { WorldChestsModal } from '../components/WorldChestsModal'
 import { palByKey } from '../data'
 import { useStore } from '../store/useStore'
 import { resolveImport, LOCATION_LABEL, ivTotal, palsOfPlayer } from '../lib/savedata'
@@ -58,6 +60,7 @@ export function DataImportPage() {
   const [creatingPal, setCreatingPal] = useState(false)
   const [fixingHost, setFixingHost] = useState(false)
   const [unlockingChests, setUnlockingChests] = useState(false)
+  const [worldChests, setWorldChests] = useState(false)
   const [restoring, setRestoring] = useState(false)
 
   const currentPlayer = useMemo(
@@ -153,6 +156,11 @@ export function DataImportPage() {
               {canEdit && multiplayer && (
                 <button className="btn" onClick={() => setFixingHost(true)} title="Jouer en solo une save multijoueur (échange de GUID)">
                   <ArrowLeftRight size={15} /> Solo depuis multi
+                </button>
+              )}
+              {canEdit && (
+                <button className="btn" onClick={() => setWorldChests(true)} title="Voir et modifier le contenu de tous les coffres de la carte">
+                  <Boxes size={15} /> Coffres du monde
                 </button>
               )}
               {canEdit && (
@@ -344,6 +352,9 @@ export function DataImportPage() {
       )}
       {unlockingChests && canEdit && importedSave?.levelPath && (
         <UnlockChestsModal levelPath={importedSave.levelPath} onClose={() => setUnlockingChests(false)} />
+      )}
+      {worldChests && canEdit && importedSave?.levelPath && (
+        <WorldChestsModal levelPath={importedSave.levelPath} onClose={() => setWorldChests(false)} />
       )}
     </>
   )

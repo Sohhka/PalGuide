@@ -3,6 +3,8 @@ import { X, Save, Loader2, Star, AlertTriangle, Check, Plus, Trash2, ShieldAlert
 import { palByKey, standardPassives, loadSkillsCatalog, type SkillsCatalog } from '../data'
 import { useStore } from '../store/useStore'
 import { PalIcon } from './PalIcon'
+import { TrustRow } from './TrustRow'
+import { trustRank, trustPoints, TRUST_MAX_RANK } from '../lib/pal-helpers'
 import type { ImportedPal } from '../lib/types'
 
 const MAX_PASSIVES = 4
@@ -41,6 +43,8 @@ export function PalEditModal({
   const [soulAtk, setSoulAtk] = useState(curSouls.atk)
   const [soulDef, setSoulDef] = useState(curSouls.def)
   const [soulWork, setSoulWork] = useState(curSouls.work)
+  const curTrustRank = trustRank(pal.trust ?? 0)
+  const [trustRk, setTrustRk] = useState(curTrustRank)
   const [cat, setCat] = useState<SkillsCatalog | null>(null)
   useEffect(() => { loadSkillsCatalog().then(setCat) }, [])
 
@@ -61,13 +65,14 @@ export function PalEditModal({
     if (soulAtk !== curSouls.atk) s.Rank_Attack = clamp(soulAtk, 0, MAX_SOUL)
     if (soulDef !== curSouls.def) s.Rank_Defence = clamp(soulDef, 0, MAX_SOUL)
     if (soulWork !== curSouls.work) s.Rank_CraftSpeed = clamp(soulWork, 0, MAX_SOUL)
+    if (trustRk !== curTrustRank) s.FriendshipPoint = trustPoints(trustRk)
     const passSame = passives.length === pal.passives.length && passives.every((p, i) => p === pal.passives[i])
     if (!passSame) s.PassiveSkillList = passives
     const cur = pal.activeSkills ?? []
     const skillsSame = skills.length === cur.length && skills.every((k, i) => k === cur[i])
     if (!skillsSame) s.EquipWaza = skills
     return s
-  }, [nickname, level, hp, shot, defense, stars, gender, soulHp, soulAtk, soulDef, soulWork, curSouls, passives, skills, pal])
+  }, [nickname, level, hp, shot, defense, stars, gender, soulHp, soulAtk, soulDef, soulWork, curSouls, trustRk, curTrustRank, passives, skills, pal])
 
   const changedCount = Object.keys(set).length
   const canSave = changedCount > 0 && !!pal.instanceId && !saving
@@ -111,6 +116,7 @@ export function PalEditModal({
         level,
         iv: { ...pal.iv, hp, shot, defense },
         souls: { hp: soulHp, atk: soulAtk, def: soulDef, work: soulWork },
+        trust: trustPoints(trustRk),
         stars,
         gender,
         passives,
@@ -174,6 +180,12 @@ export function PalEditModal({
               <SoulSlider label="Défense" value={soulDef} onChange={setSoulDef} />
               <SoulSlider label="Vit. travail" value={soulWork} onChange={setSoulWork} />
             </div>
+          </div>
+
+          {/* Confiance */}
+          <div>
+            <div className="hud-h mb-2 text-sm">Confiance <span className="text-xs font-normal text-[var(--color-faint)]">Pêche de l'amitié · palier 0–{TRUST_MAX_RANK}</span></div>
+            <TrustRow value={trustRk} onChange={setTrustRk} />
           </div>
 
           {/* Condensation + genre */}

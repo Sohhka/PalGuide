@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { X, Loader2, AlertTriangle, Check, ShieldAlert, LockOpen, Info } from 'lucide-react'
 
-type UnlockResult = { scanned: number; unlocked: number; byType: Record<string, number> }
+type UnlockResult = { scanned: number; unlocked: number; passwords?: number; byType: Record<string, number> }
 
 export function UnlockChestsModal({
   levelPath,
@@ -57,7 +57,8 @@ export function UnlockChestsModal({
           <div className="flex gap-2 rounded border border-[var(--color-border)] bg-[var(--color-bg-soft)] p-3 text-xs text-[var(--color-muted)]">
             <Info size={15} className="mt-0.5 shrink-0 text-[var(--color-brand)]" />
             <div>
-              Sur une partie multijoueur, certains coffres (et étals marchands) sont <strong>verrouillés en privé</strong> par le joueur qui les a placés — seul lui peut les ouvrir. Cet outil retire ce verrou <strong>partout dans le monde</strong>, pour que tous les coffres redeviennent <strong>accessibles à toute la guilde</strong>. Idéal pour jouer en solo une ancienne save multijoueur.
+              Retire les <strong>verrous privés</strong> (cadenas posé par un joueur) et les <strong>mots de passe</strong> des coffres et étals, <strong>partout dans le monde</strong> : ils redeviennent accessibles à <strong>toute ta guilde</strong>.
+              <div className="mt-1 text-[var(--color-faint)]">⚠️ Cela ne donne pas accès aux coffres appartenant à une <strong>autre guilde</strong> : cette restriction est appliquée par le jeu lui-même et ne peut pas être contournée depuis la sauvegarde.</div>
             </div>
           </div>
 
@@ -71,9 +72,12 @@ export function UnlockChestsModal({
               <Check size={16} className="mt-0.5 shrink-0" />
               <div>
                 {total > 0 ? (
-                  <><strong>{total} verrou{total > 1 ? 's' : ''} retiré{total > 1 ? 's' : ''} !</strong> Tous les coffres sont désormais accessibles.</>
+                  <><strong>{total} verrou{total > 1 ? 's' : ''} retiré{total > 1 ? 's' : ''} !</strong></>
                 ) : (
                   <><strong>Aucun coffre verrouillé.</strong> Tes coffres étaient déjà tous accessibles.</>
+                )}
+                {!!result.data.passwords && (
+                  <span className="mt-0.5 block text-xs opacity-90">dont {result.data.passwords} mot{result.data.passwords > 1 ? 's' : ''} de passe effacé{result.data.passwords > 1 ? 's' : ''}.</span>
                 )}
                 <span className="mt-1 block text-xs opacity-80">{result.data.scanned} coffres/étals analysés.</span>
                 {result.backupPath && <span className="mt-1 block break-all text-xs opacity-70">Backup : {result.backupPath}</span>}
