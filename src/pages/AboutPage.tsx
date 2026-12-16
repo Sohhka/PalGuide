@@ -9,15 +9,20 @@ export function AboutPage() {
         <div className="card space-y-4 p-6 text-sm leading-relaxed text-[var(--color-muted)]">
           <p>
             <strong className="text-[var(--color-ink)]">PalGuide</strong> est un compagnon non
-            officiel pour Palworld 1.0 : Paldex complet, calculateur de reproduction avec chemins
-            complets, taux de capture et team builder — le tout en français.
+            officiel pour Palworld {meta.gameVersion} : Paldex complet, calculateur de reproduction avec chemins
+            complets et probabilités par œuf, guide des boss de tour, taux de capture et team builder — le tout en
+            français.
           </p>
           <div>
             <div className="mb-1 font-bold text-[var(--color-ink)]">Sources des données</div>
             <ul className="list-inside list-disc space-y-1">
               <li>
-                <strong>PalCalc</strong> (MIT) — noyau : liste des Pals, stats, breeding power et
-                graphe de reproduction complet (combos spéciaux inclus).
+                <strong>PalCalc</strong> (MIT) — noyau : liste des Pals, stats, breeding power,
+                graphe de reproduction complet (combos spéciaux inclus) et modèle des probabilités d'héritage.
+              </li>
+              <li>
+                <strong>PalworldSaveTools</strong> (MIT) — données extraites du jeu : objets, technologies,
+                compétences, boss de tour, et moteur de lecture/écriture des sauvegardes.
               </li>
               <li>
                 <strong>paldb.cc</strong> — éléments, drops, partner skills, compétences apprises et

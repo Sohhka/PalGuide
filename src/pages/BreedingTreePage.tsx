@@ -7,15 +7,18 @@ import { PalIcon } from '../components/PalIcon'
 import { PalTypeBadges } from '../components/badges'
 import { PassivePicker, PassiveChip, passiveRankColor } from '../components/PassivePicker'
 import { RecipeSelect } from '../components/RecipeSelect'
-import { RecipeRow } from '../components/RecipeRow'
+import { RecipeRow, GenderMark } from '../components/RecipeRow'
 import { PanZoom } from '../components/PanZoom'
 import { useBreedingGraph } from '../lib/useBreedingGraph'
 import { pals, palByKey, palById, passives } from '../data'
 import type { BreedingGraph } from '../data'
 import type { Pal, ImportedPal } from '../lib/types'
-import { combosForChild, computeShortestSteps, buildOptimalTree, treeToSteps } from '../lib/breeding'
+import { combosForChild, recipeGenders, computeShortestSteps, buildOptimalTree, treeToSteps } from '../lib/breeding'
 import { useStore } from '../store/useStore'
 import { palsOfPlayer, importByKey, ownedKeysFromImport, LOCATION_LABEL } from '../lib/savedata'
+
+/** Les Pals uniques (ex. Astralym) ne se reproduisent pas : exclus des cibles. */
+const canBreed = (p: Pal) => !p.unique
 
 export function BreedingTreePage() {
   const graph = useBreedingGraph()
@@ -126,6 +129,7 @@ export function BreedingTreePage() {
               setParams(p ? { target: p.key } : {})
             }}
             placeholder="Choisir le Pal cible"
+            filter={canBreed}
           />
         </div>
 
@@ -342,7 +346,13 @@ export function BreedingTreePage() {
                         {i + 1}
                       </span>
                       <div className="flex-1">
-                        <RecipeRow a={step.a} b={step.b} child={step.childId} highlightChild={step.childId === target.id} />
+                        <RecipeRow
+                          a={step.a}
+                          b={step.b}
+                          child={step.childId}
+                          highlightChild={step.childId === target.id}
+                          genders={recipeGenders(graph, step.a, step.b, step.childId)}
+                        />
                       </div>
                     </li>
                   ))}
@@ -421,6 +431,7 @@ function BreedNode({
   desired,
   myByKey,
   isRoot = false,
+  requiredGender = 0,
 }: {
   graph: BreedingGraph
   palId: number
@@ -429,6 +440,8 @@ function BreedNode({
   desired: Set<string>
   myByKey: Map<string, ImportedPal[]>
   isRoot?: boolean
+  /** genre imposé par la recette du parent (0 = indifférent, 1 = ♂, 2 = ♀) */
+  requiredGender?: number
 }) {
   const pal = palById.get(palId)
   const combos = combosForChild(graph, palId)
@@ -443,7 +456,11 @@ function BreedNode({
   const recipe = combos[Math.min(recipeIdx, combos.length - 1)]
   const best = bestInstance(instances, desired)
   const hits = best ? best.passives.filter((p) => desired.has(p)).length : 0
-  const comboText = recipe ? `${palById.get(recipe[0])?.name} + ${palById.get(recipe[1])?.name}` : ''
+  const recipeG = recipe ? recipeGenders(graph, recipe[0], recipe[1], palId) : null
+  const gSym = (g: number | undefined) => (g === 1 ? ' ♂' : g === 2 ? ' ♀' : '')
+  const comboText = recipe
+    ? `${palById.get(recipe[0])?.name}${gSym(recipeG?.[0])} + ${palById.get(recipe[1])?.name}${gSym(recipeG?.[1])}`
+    : ''
 
   return (
     <li>
@@ -464,6 +481,7 @@ function BreedNode({
           </Link>
           <div className="mt-1 flex items-center justify-center gap-1 text-sm font-bold leading-tight">
             {pal.name}
+            <GenderMark g={requiredGender} />
             {isRoot && <Egg size={12} className="text-[var(--color-brand)]" />}
           </div>
           <div className="mt-0.5 flex flex-wrap justify-center gap-1">
@@ -531,8 +549,8 @@ function BreedNode({
 
       {canExpand && expanded && recipe && (
         <ul>
-          <BreedNode graph={graph} palId={recipe[0]} ancestors={[...ancestors, palId]} depth={depth + 1} desired={desired} myByKey={myByKey} />
-          <BreedNode graph={graph} palId={recipe[1]} ancestors={[...ancestors, palId]} depth={depth + 1} desired={desired} myByKey={myByKey} />
+          <BreedNode graph={graph} palId={recipe[0]} ancestors={[...ancestors, palId]} depth={depth + 1} desired={desired} myByKey={myByKey} requiredGender={recipeG?.[0] ?? 0} />
+          <BreedNode graph={graph} palId={recipe[1]} ancestors={[...ancestors, palId]} depth={depth + 1} desired={desired} myByKey={myByKey} requiredGender={recipeG?.[1] ?? 0} />
         </ul>
       )}
     </li>

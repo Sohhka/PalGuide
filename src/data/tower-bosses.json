@@ -1,0 +1,972 @@
+{
+ "gameVersion": "1.1",
+ "bosses": [
+  {
+   "key": "GrassBoss",
+   "order": 1,
+   "human": "Zoe",
+   "palKey": "ElecPanda",
+   "duoId": "GYM_ElecPanda_Otomo",
+   "title": "Rayne Syndicate Boss",
+   "tower": "Rayne Syndicate Tower",
+   "humanIcon": "img/bosses/T_Human_GrassBoss_icon_normal.webp",
+   "humanWork": {
+    "Kindling": 3,
+    "Handiwork": 3
+   },
+   "humanPassive": {
+    "id": "GrassBoss",
+    "name": "Gimme That!",
+    "desc": "En équipe : objets lâchés par les ennemis vaincus +30 % (non cumulable). En équipe : 10 % de chances que les ennemis vaincus lâchent des pièces d'or (non cumulable)."
+   },
+   "duo": {
+    "name": "Zoe & Grizzbolt",
+    "icon": "img/bosses/T_Human_GYM_ElecPanda_Otomo_icon_normal.webp",
+    "stats": {
+     "hp": 125,
+     "melee": 120,
+     "shot": 110,
+     "defense": 105
+    },
+    "work": {
+     "GenerateElectricity": 5,
+     "Handiwork": 4,
+     "Lumbering": 3,
+     "Transporting": 5
+    },
+    "partnerSkill": "Tank Jaune",
+    "passive": {
+     "id": "GYM_ElecPanda_Otomo",
+     "name": "Get 'Em!",
+     "desc": "Pendant les attaques de sa compétence de partenaire : attaque et défense +50 %. En équipe : 10 % de chances que les ennemis vaincus lâchent des pièces d'or (non cumulable)."
+    },
+    "skills": [
+     {
+      "level": 1,
+      "id": "SpreadPulse",
+      "name": "Tir Étincelant",
+      "element": "Electricity"
+     },
+     {
+      "level": 3,
+      "id": "ElecWave",
+      "name": "Onde Électrique",
+      "element": "Electricity"
+     },
+     {
+      "level": 7,
+      "id": "ThunderBall",
+      "name": "Boule de Foudre",
+      "element": "Electricity"
+     },
+     {
+      "level": 10,
+      "id": "ThunderFunnel",
+      "name": "Orbes de Plasma",
+      "element": "Electricity"
+     },
+     {
+      "level": 12,
+      "id": "LockonLaser",
+      "name": "Laser Chercheur",
+      "element": "Electricity"
+     },
+     {
+      "level": 15,
+      "id": "Unique_ElecPanda_ElecScratch",
+      "name": "Griffe Éclair",
+      "element": "Electricity"
+     },
+     {
+      "level": 22,
+      "id": "LineThunder",
+      "name": "Éclair Horizontal",
+      "element": "Electricity"
+     },
+     {
+      "level": 30,
+      "id": "ThreeThunder",
+      "name": "Triple Éclair",
+      "element": "Electricity"
+     },
+     {
+      "level": 40,
+      "id": "LightningStrike",
+      "name": "Coup de Foudre",
+      "element": "Electricity"
+     },
+     {
+      "level": 50,
+      "id": "Thunderbolt",
+      "name": "Éclair Fulgurant",
+      "element": "Electricity"
+     },
+     {
+      "level": 55,
+      "id": "Unique_ElecPanda_GatlingAttack",
+      "name": "Tank Foudroyant",
+      "element": "Electricity"
+     },
+     {
+      "level": 70,
+      "id": "ShokeiLaser",
+      "name": "Laser Léthal",
+      "element": "Electricity"
+     }
+    ]
+   },
+   "outfit": {
+    "id": "Player_Outfit_GrassBoss001",
+    "icon": "img/items/T_itemicon_Armor_Player_Outfit_GrassBoss001.webp"
+   },
+   "egg": {
+    "parents": [
+     "ThunderBird",
+     "GrassPanda"
+    ]
+   },
+   "quests": {
+    "recruit": [
+     "Sub_Zoe01",
+     "Sub_Zoe02",
+     "Sub_Zoe03",
+     "Sub_Zoe04"
+    ],
+    "awaken": [
+     "Sub_TowerBossAwaken_GrassBoss"
+    ]
+   }
+  },
+  {
+   "key": "ForestBoss",
+   "order": 2,
+   "human": "Lily",
+   "palKey": "LilyQueen",
+   "duoId": "GYM_LilyQueen_Otomo",
+   "title": "Free Pal Alliance Founder",
+   "tower": "Free Pal Alliance Tower",
+   "humanIcon": "img/bosses/T_Human_ForestBoss_icon_normal.webp",
+   "humanWork": {
+    "Planting": 3,
+    "Handiwork": 3
+   },
+   "humanPassive": {
+    "id": "ForestBoss",
+    "name": "Defender's Verdict",
+    "desc": "N'inflige aucun dégât aux Pals. Dégâts infligés aux humains +150 %."
+   },
+   "duo": {
+    "name": "Lily & Lyleen",
+    "icon": "img/bosses/T_Human_GYM_LilyQueen_otomo_icon_normal.webp",
+    "stats": {
+     "hp": 125,
+     "melee": 100,
+     "shot": 120,
+     "defense": 115
+    },
+    "work": {
+     "Planting": 5,
+     "Handiwork": 5,
+     "Gathering": 5,
+     "MedicineProduction": 5
+    },
+    "partnerSkill": "Déesse de la Fertilité",
+    "passive": {
+     "id": "GYM_LilyQueen_otomo",
+     "name": "Loving Encouragement",
+     "desc": "Quand sa compétence de partenaire soigne, l'attaque de la cible soignée augmente de +50 % pendant 30 s. N'inflige aucun dégât aux Pals. Dégâts infligés aux humains +100 %."
+    },
+    "skills": [
+     {
+      "level": 1,
+      "id": "WindCutter",
+      "name": "Coupe-Rafale",
+      "element": "Leaf"
+     },
+     {
+      "level": 7,
+      "id": "SeedMachinegun",
+      "name": "Mitraille-Graines",
+      "element": "Leaf"
+     },
+     {
+      "level": 15,
+      "id": "SeedMine",
+      "name": "Explose-Graines",
+      "element": "Leaf"
+     },
+     {
+      "level": 22,
+      "id": "WaterBall",
+      "name": "Bombao",
+      "element": "Water"
+     },
+     {
+      "level": 30,
+      "id": "GrassTornado",
+      "name": "Tornade Verte",
+      "element": "Leaf"
+     },
+     {
+      "level": 40,
+      "id": "RootAttack",
+      "name": "Lierre Rampant",
+      "element": "Leaf"
+     },
+     {
+      "level": 50,
+      "id": "SolarBeam",
+      "name": "Rayon Solaire",
+      "element": "Leaf"
+     },
+     {
+      "level": 55,
+      "id": "Unique_LilyQueen_LilyHealing",
+      "name": "Protection de Fertilité",
+      "element": "Leaf"
+     },
+     {
+      "level": 70,
+      "id": "WindBurst",
+      "name": "Rafale Vent",
+      "element": "Leaf"
+     }
+    ]
+   },
+   "outfit": {
+    "id": "Player_Outfit_ForestBoss001",
+    "icon": "img/items/T_itemicon_Armor_Player_Outfit_ForestBoss001.webp"
+   },
+   "egg": {
+    "parents": [
+     "FlowerDoll",
+     "LeafPrincess"
+    ]
+   },
+   "quests": {
+    "recruit": [
+     "Sub_BossCapture_Lily",
+     "Sub_TowerBossRejoin_Lily"
+    ],
+    "awaken": [
+     "Sub_TowerBossAwaken_Lily",
+     "Sub_TowerBossRejoin_Lily_Awaken"
+    ]
+   }
+  },
+  {
+   "key": "ElectricBoss",
+   "order": 3,
+   "human": "Axel",
+   "palKey": "ThunderDragonMan",
+   "duoId": "GYM_ThunderDragonMan_Otomo",
+   "title": "Brothers of the Eternal Pyre Soul Leader",
+   "tower": "Eternal Pyre Tower",
+   "humanIcon": "img/bosses/T_Human_ElectricBoss_icon_normal.webp",
+   "humanWork": {
+    "Handiwork": 3,
+    "Gathering": 3
+   },
+   "humanPassive": {
+    "id": "ElectricBoss",
+    "name": "Flameheart",
+    "desc": "Récupère ses PV plus vite lorsqu'il est brûlé. Chaque seconde de danse du joueur augmente l'attaque et la défense d'Axel de +3 % (jusqu'à 30 cumuls) ; 10 s après le dernier cumul, la pile diminue de 3 par seconde."
+   },
+   "duo": {
+    "name": "Axel & Orserk",
+    "icon": "img/bosses/T_Human_GYM_ThunderDragonMan_otomo_icon_normal.webp",
+    "stats": {
+     "hp": 125,
+     "melee": 100,
+     "shot": 135,
+     "defense": 115
+    },
+    "work": {
+     "GenerateElectricity": 6,
+     "Handiwork": 3,
+     "Transporting": 4
+    },
+    "partnerSkill": "Dragon Tempétueux",
+    "passive": {
+     "id": "GYM_ThunderDragonMan_otomo",
+     "name": "Prime Beat",
+     "desc": "Insensibles aux dégâts de brûlure. Chaque seconde de danse du joueur augmente l'attaque et la défense d'Axel et d'Orserk de +1 % (jusqu'à 30 cumuls) ; 10 s après le dernier cumul, la pile diminue de 3 par seconde."
+    },
+    "skills": [
+     {
+      "level": 1,
+      "id": "Unique_ThunderDragonMan_ThunderSwordAttack",
+      "name": "Keraunos",
+      "element": "Electricity"
+     },
+     {
+      "level": 7,
+      "id": "LightningStrike",
+      "name": "Coup de Foudre",
+      "element": "Electricity"
+     },
+     {
+      "level": 15,
+      "id": "SpreadPulse",
+      "name": "Tir Étincelant",
+      "element": "Electricity"
+     },
+     {
+      "level": 22,
+      "id": "DragonBreath",
+      "name": "Souffle Draconique",
+      "element": "Dragon"
+     },
+     {
+      "level": 30,
+      "id": "LineThunder",
+      "name": "Éclair Horizontal",
+      "element": "Electricity"
+     },
+     {
+      "level": 40,
+      "id": "ThreeThunder",
+      "name": "Triple Éclair",
+      "element": "Electricity"
+     },
+     {
+      "level": 50,
+      "id": "Thunderbolt",
+      "name": "Éclair Fulgurant",
+      "element": "Electricity"
+     },
+     {
+      "level": 55,
+      "id": "Unique_ThunderDragonMan_NumerousSwordAttack",
+      "name": "Polykeraunos",
+      "element": "Electricity"
+     },
+     {
+      "level": 70,
+      "id": "CommetRain",
+      "name": "Pluie de Météorites",
+      "element": "Dragon"
+     }
+    ]
+   },
+   "outfit": {
+    "id": "Player_Outfit_ElectricBoss001",
+    "icon": "img/items/T_itemicon_Armor_Player_Outfit_ElectricBoss001.webp"
+   },
+   "egg": {
+    "parents": [
+     "SkyDragon",
+     "BlueThunderHorse"
+    ]
+   },
+   "quests": {
+    "recruit": [
+     "Sub_BossCapture_ElectricBoss",
+     "Sub_TowerBossRejoin_ElectricBoss"
+    ],
+    "awaken": [
+     "Sub_TowerBossAwaken_ElectricBoss",
+     "Sub_TowerBossRejoin_Awaken_ElectricBoss"
+    ]
+   }
+  },
+  {
+   "key": "DesertBoss",
+   "order": 4,
+   "human": "Marcus",
+   "palKey": "Horus",
+   "duoId": "GYM_Horus_Otomo",
+   "title": "PIDF Commander",
+   "tower": "PIDF Tower",
+   "humanIcon": "img/bosses/T_Human_DesertBoss_icon_normal.webp",
+   "humanWork": {
+    "Handiwork": 3,
+    "MedicineProduction": 3,
+    "Transporting": 1
+   },
+   "humanPassive": {
+    "id": "DesertBoss",
+    "name": "Above the Law",
+    "desc": "Meilleurs prix chez les marchands : vente +25 %, achat -25 % (non cumulable). En combattant à ses côtés, aucun acte n'est considéré comme un crime."
+   },
+   "duo": {
+    "name": "Marcus & Faleris",
+    "icon": "img/bosses/T_Human_GYM_Horus_otomo_icon_normal.webp",
+    "stats": {
+     "hp": 105,
+     "melee": 100,
+     "shot": 115,
+     "defense": 120
+    },
+    "work": {
+     "Kindling": 6,
+     "Transporting": 3
+    },
+    "partnerSkill": "Prédateur Brûlant",
+    "passive": {
+     "id": "GYM_Horus_otomo",
+     "name": "Lord of the Sands",
+     "desc": "En équipe : Preuves de Victoire obtenues +100 % (non cumulable). En combattant à ses côtés, aucun acte n'est considéré comme un crime."
+    },
+    "skills": [
+     {
+      "level": 1,
+      "id": "FireBlast",
+      "name": "Tir Enflammé",
+      "element": "Fire"
+     },
+     {
+      "level": 7,
+      "id": "FlareArrow",
+      "name": "Trait de Feu",
+      "element": "Fire"
+     },
+     {
+      "level": 15,
+      "id": "FireSeed",
+      "name": "Flammes Scindées",
+      "element": "Fire"
+     },
+     {
+      "level": 22,
+      "id": "Flamethrower",
+      "name": "Souffle Enflammé",
+      "element": "Fire"
+     },
+     {
+      "level": 30,
+      "id": "Unique_Horus_FlareBird",
+      "name": "Ailes Flamboyantes",
+      "element": "Fire"
+     },
+     {
+      "level": 40,
+      "id": "Inferno",
+      "name": "Inferno",
+      "element": "Fire"
+     },
+     {
+      "level": 50,
+      "id": "FireBall",
+      "name": "Boule Enflammée",
+      "element": "Fire"
+     },
+     {
+      "level": 55,
+      "id": "Unique_Horus_PerfectStorm",
+      "name": "Vague Brûlante",
+      "element": "Fire"
+     },
+     {
+      "level": 70,
+      "id": "HolyBlast",
+      "name": "Explosion Sacrée",
+      "element": "Normal"
+     }
+    ]
+   },
+   "outfit": {
+    "id": "Player_Outfit_DesertBoss001",
+    "icon": "img/items/T_itemicon_Armor_Player_Outfit_DesertBoss001.webp"
+   },
+   "egg": {
+    "parents": [
+     "RedArmorBird",
+     "SnowPeafowl"
+    ]
+   },
+   "quests": {
+    "recruit": [
+     "Sub_BossCapture_DesertBoss",
+     "Sub_TowerBossRejoin_DesertBoss"
+    ],
+    "awaken": [
+     "Sub_TowerBossAwaken_DesertBoss",
+     "Sub_TowerBossRejoin_Awaken_DesertBoss"
+    ]
+   }
+  },
+  {
+   "key": "SnowBoss",
+   "order": 5,
+   "human": "Victor",
+   "palKey": "BlackGriffon",
+   "duoId": "GYM_BlackGriffon_Otomo",
+   "title": "PAL Genetic Research Unit Commander",
+   "tower": "PAL Genetic Research Unit Tower",
+   "humanIcon": "img/bosses/T_Human_SnowBoss_icon_normal.webp",
+   "humanWork": {
+    "Handiwork": 3,
+    "Cooling": 3
+   },
+   "humanPassive": {
+    "id": "SnowBoss",
+    "name": "DNA Modification",
+    "desc": "Sa SAN ne baisse jamais. À la base : vitesse de recherche +30 % (non cumulable) et chances de mutation +2 % (non cumulable)."
+   },
+   "duo": {
+    "name": "Victor & Shadowbeak",
+    "icon": "img/bosses/T_Human_GYM_BlackGriffon_otomo_icon_normal.webp",
+    "stats": {
+     "hp": 120,
+     "melee": 130,
+     "shot": 125,
+     "defense": 145
+    },
+    "work": {
+     "Gathering": 2
+    },
+    "partnerSkill": "Gènes modifiés",
+    "passive": {
+     "id": "GYM_BlackGriffon_otomo",
+     "name": "Modified Organism",
+     "desc": "Leur SAN ne baisse jamais. En équipe : coût des opérations chirurgicales -50 % (non cumulable). À la base, pour les Pals de la ferme d'élevage : vitesse de production d'œufs +50 % (non cumulable)."
+    },
+    "skills": [
+     {
+      "level": 1,
+      "id": "AirCanon",
+      "name": "Canon à Air",
+      "element": "Normal"
+     },
+     {
+      "level": 7,
+      "id": "DarkBall",
+      "name": "Balle Sombre",
+      "element": "Dark"
+     },
+     {
+      "level": 15,
+      "id": "DarkWave",
+      "name": "Déchaînement d'Ombre",
+      "element": "Dark"
+     },
+     {
+      "level": 22,
+      "id": "GhostFlame",
+      "name": "Flamme Spirituelle",
+      "element": "Dark"
+     },
+     {
+      "level": 30,
+      "id": "ShadowBall",
+      "name": "Balle Cauchemar",
+      "element": "Dark"
+     },
+     {
+      "level": 40,
+      "id": "Unique_BlackGriffon_TackleLaser",
+      "name": "Catastrophe Divine",
+      "element": "Dark"
+     },
+     {
+      "level": 50,
+      "id": "DarkLaser",
+      "name": "Laser Noir",
+      "element": "Dark"
+     },
+     {
+      "level": 55,
+      "id": "Unique_BlackGriffon_TackleLaser2",
+      "name": "Catastrophe Divine II",
+      "element": "Dark"
+     },
+     {
+      "level": 70,
+      "id": "DarkLegion",
+      "name": "Légion Sombre",
+      "element": "Dark"
+     }
+    ]
+   },
+   "outfit": {
+    "id": "Player_Outfit_SnowBoss001",
+    "icon": "img/items/T_itemicon_Armor_Player_Outfit_SnowBoss001.webp"
+   },
+   "egg": {
+    "parents": [
+     "GhostBeast",
+     "WhiteShieldDragon"
+    ]
+   },
+   "quests": {
+    "recruit": [
+     "Sub_BossCapture_SnowBoss",
+     "Sub_TowerBossRejoin_SnowBoss"
+    ],
+    "awaken": [
+     "Sub_TowerBossAwaken_SnowBoss",
+     "Sub_TowerBossRejoin_Awaken_SnowBoss"
+    ]
+   }
+  },
+  {
+   "key": "SakurajimaBoss",
+   "order": 6,
+   "human": "Saya",
+   "palKey": "MoonQueen",
+   "duoId": "GYM_MoonQueen_Otomo",
+   "title": "Leader of the Moonflowers",
+   "tower": "Moonflower Tower",
+   "humanIcon": "img/bosses/T_Human_SakurajimaBoss_icon_normal.webp",
+   "humanWork": {
+    "Watering": 3,
+    "Handiwork": 3
+   },
+   "humanPassive": {
+    "id": "SakurajimaBoss",
+    "name": "Moonflower Blade",
+    "desc": "Vitesse de déplacement du joueur +15 % la nuit (non cumulable). En combattant à ses côtés, les attaques de mêlée du joueur ne consomment pas d'endurance et sont toujours critiques."
+   },
+   "duo": {
+    "name": "Saya & Selyne",
+    "icon": "img/bosses/T_Human_GYM_MoonQueen_otomo_icon_normal.webp",
+    "stats": {
+     "hp": 135,
+     "melee": 100,
+     "shot": 120,
+     "defense": 110
+    },
+    "work": {
+     "Handiwork": 7,
+     "MedicineProduction": 6,
+     "Transporting": 3
+    },
+    "partnerSkill": "Ténèbres Célestes",
+    "passive": {
+     "id": "GYM_MoonQueen_otomo",
+     "name": "Lunatic Bloom",
+     "desc": "Vitesse de déplacement du joueur +15 % la nuit (non cumulable). Dégâts de mêlée du joueur +20 % et vitesse d'attaque de mêlée +20 % (non cumulable)."
+    },
+    "skills": [
+     {
+      "level": 1,
+      "id": "DarkCanon",
+      "name": "Canon Noir",
+      "element": "Dark"
+     },
+     {
+      "level": 7,
+      "id": "DarkArrow",
+      "name": "Flèche Noire",
+      "element": "Dark"
+     },
+     {
+      "level": 15,
+      "id": "AirBlade",
+      "name": "Lame Aérienne",
+      "element": "Normal"
+     },
+     {
+      "level": 18,
+      "id": "Commet",
+      "name": "Comète",
+      "element": "Dragon"
+     },
+     {
+      "level": 22,
+      "id": "HolyBlast",
+      "name": "Explosion Sacrée",
+      "element": "Normal"
+     },
+     {
+      "level": 30,
+      "id": "Unique_MoonQueen_MoonBlade",
+      "name": "Lame Seigetsu",
+      "element": "Normal"
+     },
+     {
+      "level": 40,
+      "id": "StarMine",
+      "name": "Pluie d'Étoiles",
+      "element": "Normal"
+     },
+     {
+      "level": 50,
+      "id": "Unique_MoonQueen_MoonBeam",
+      "name": "Rayon Lunaire",
+      "element": "Normal"
+     },
+     {
+      "level": 70,
+      "id": "Unique_MoonQueen_IceMoonBlade",
+      "name": "Flash Seigetsu",
+      "element": "Normal"
+     }
+    ]
+   },
+   "outfit": {
+    "id": "Player_Outfit_SakurajimaBoss001",
+    "icon": "img/items/T_itemicon_Armor_Player_Outfit_SakurajimaBoss001.webp"
+   },
+   "egg": {
+    "parents": [
+     "MoonChild",
+     "GrimGirl"
+    ]
+   },
+   "quests": {
+    "recruit": [
+     "Sub_BossCapture_Saya",
+     "Sub_TowerBossRejoin_SakurajimaBoss"
+    ],
+    "awaken": [
+     "Sub_TowerBossAwaken_SakurajimaBoss",
+     "Sub_TowerBossRejoin_Awaken_SakurajimaBoss"
+    ]
+   }
+  },
+  {
+   "key": "VikingBoss",
+   "order": 7,
+   "human": "Bjorn",
+   "palKey": "SnowTigerBeastman",
+   "duoId": "GYM_SnowTigerBeastman_Otomo",
+   "title": "Jarl of Feybreak",
+   "tower": "Feybreak Tower",
+   "humanIcon": "img/bosses/T_Human_VikingBoss_icon_normal.webp",
+   "humanWork": {
+    "Handiwork": 3,
+    "Transporting": 3
+   },
+   "humanPassive": {
+    "id": "VikingBoss",
+    "name": "Tenacity",
+    "desc": "Insensible aux tressaillements et au recul. Survit à un coup fatal avec 1 PV, devient invincible et gagne +100 % d'attaque pendant 10 s ; à la fin de l'effet, K.O."
+   },
+   "duo": {
+    "name": "Bjorn & Bastigor",
+    "icon": "img/bosses/T_Human_GYM_SnowTigerBeastman_otomo_icon_normal.webp",
+    "stats": {
+     "hp": 145,
+     "melee": 100,
+     "shot": 135,
+     "defense": 120
+    },
+    "work": {
+     "Lumbering": 6,
+     "Mining": 5,
+     "Cooling": 8
+    },
+    "partnerSkill": "Écrasement Blizzard",
+    "passive": {
+     "id": "SnowTigerBeastman_otomo",
+     "name": "Conviction",
+     "desc": "Insensibles aux tressaillements et au recul. Quand la compétence de partenaire attaque, Bjorn et Bastigor gagnent +30 % d'attaque et de défense pendant 15 s (non cumulable)."
+    },
+    "skills": [
+     {
+      "level": 1,
+      "id": "ThrowRock",
+      "name": "Canon à Pierre",
+      "element": "Earth"
+     },
+     {
+      "level": 7,
+      "id": "BlizzardLance",
+      "name": "Iceberg",
+      "element": "Ice"
+     },
+     {
+      "level": 15,
+      "id": "FrostBreath",
+      "name": "Souffle Givré",
+      "element": "Ice"
+     },
+     {
+      "level": 22,
+      "id": "Unique_SnowTigerBeastman_TrampleSlash",
+      "name": "Griffe Glacée",
+      "element": "Ice"
+     },
+     {
+      "level": 30,
+      "id": "Tremor",
+      "name": "Tremblement",
+      "element": "Earth"
+     },
+     {
+      "level": 40,
+      "id": "RockBeat",
+      "name": "Impact Rocheux",
+      "element": "Earth"
+     },
+     {
+      "level": 50,
+      "id": "DiamondFall",
+      "name": "Chute de Diamants",
+      "element": "Ice"
+     },
+     {
+      "level": 55,
+      "id": "Unique_SnowTigerBeastman_SnowImpact",
+      "name": "Impact Glacial",
+      "element": "Ice"
+     },
+     {
+      "level": 70,
+      "id": "DoubleIcicleThrow",
+      "name": "Double Morsure du Blizzard",
+      "element": "Ice"
+     }
+    ]
+   },
+   "outfit": {
+    "id": "Player_Outfit_VikingBoss001",
+    "icon": "img/items/T_itemicon_Armor_Player_Outfit_VikingBoss001.webp"
+   },
+   "egg": {
+    "parents": [
+     "SleeveRabbit",
+     "WhiteTiger"
+    ]
+   },
+   "quests": {
+    "recruit": [
+     "Sub_BossCapture_VikingBoss",
+     "Sub_TowerBossRejoin_VikingBoss"
+    ],
+    "awaken": [
+     "Sub_TowerBossAwaken_VikingBoss",
+     "Sub_TowerBossRejoin_Awaken_VikingBoss"
+    ]
+   }
+  },
+  {
+   "key": "SorajimaBoss",
+   "order": 8,
+   "human": "Auri",
+   "palKey": "BlueSkyDragon",
+   "duoId": "GYM_BlueSkyDragon_Otomo",
+   "title": null,
+   "tower": null,
+   "humanIcon": "img/bosses/T_Human_SorajimaBoss_icon_normal.webp",
+   "humanWork": {
+    "Handiwork": 3,
+    "Mining": 3
+   },
+   "humanPassive": {
+    "id": "SorajimaBoss",
+    "name": "Still Waters",
+    "desc": "Immunité contre toutes les altérations d'état. Régénération automatique des PV +500 %. Plus ses PV sont élevés, plus ses dégâts augmentent (max +50 %)."
+   },
+   "duo": {
+    "name": "Auri & Shaolong",
+    "icon": "img/bosses/T_Human_GYM_BlueSkyDragon_otomo_icon_normal.webp",
+    "stats": {
+     "hp": 145,
+     "melee": 100,
+     "shot": 140,
+     "defense": 120
+    },
+    "work": {
+     "Watering": 8,
+     "Gathering": 5
+    },
+    "partnerSkill": "Souverain du Ciel d'Azur",
+    "passive": {
+     "id": "GYM_BlueSkyDragon_otomo",
+     "name": "Flawless",
+     "desc": "Immunité contre toutes les altérations d'état. Réduction de tous les dégâts élémentaires de 15 %. Vitesse de déplacement +20 %. Endurance max +50 %."
+    },
+    "skills": [
+     {
+      "level": 1,
+      "id": "WaterGun",
+      "name": "Tir Aquatique",
+      "element": "Water"
+     },
+     {
+      "level": 7,
+      "id": "AcidRain",
+      "name": "Pluie Acide",
+      "element": "Water"
+     },
+     {
+      "level": 15,
+      "id": "Commet",
+      "name": "Comète",
+      "element": "Dragon"
+     },
+     {
+      "level": 22,
+      "id": "BlastCanon",
+      "name": "Canon Explosif",
+      "element": "Dragon"
+     },
+     {
+      "level": 30,
+      "id": "Unique_BlueSkyDragon_Tossin",
+      "name": "Ruée Azurée",
+      "element": "Water"
+     },
+     {
+      "level": 40,
+      "id": "Unique_BlueSkyDragon_SweepBreath",
+      "name": "Dracoflamme Azur",
+      "element": "Dragon"
+     },
+     {
+      "level": 50,
+      "id": "Unique_BlueSkyDragon_DrainStorm",
+      "name": "Tourbillon Céleste",
+      "element": "Water"
+     },
+     {
+      "level": 70,
+      "id": "CommetRain",
+      "name": "Pluie de Météorites",
+      "element": "Dragon"
+     }
+    ]
+   },
+   "outfit": {
+    "id": "Player_Outfit_SorajimaBoss001",
+    "icon": "img/items/T_itemicon_Armor_Player_Outfit_SorajimaBoss001.webp"
+   },
+   "egg": {
+    "parents": [
+     "LotusDragon",
+     "GhostDragon"
+    ]
+   },
+   "quests": {
+    "recruit": [
+     "Sub_BossCapture_Auri",
+     "Sub_TowerBossRejoin_SorajimaBoss"
+    ],
+    "awaken": [
+     "Sub_TowerBossAwaken_SorajimaBoss",
+     "Sub_TowerBossRejoin_Awaken_SorajimaBoss"
+    ]
+   }
+  }
+ ],
+ "special": [
+  {
+   "key": "KingWhaleBoss",
+   "name": "Panthalus",
+   "palKey": "KingWhale",
+   "outfit": null,
+   "extreme": "Difficulté Extrême débloquée après avoir vaincu le boss de l'Arbre-Monde en Difficile."
+  },
+  {
+   "key": "WorldTreeBoss",
+   "name": "Zenara & Astralym",
+   "palKey": "WorldTreeDragon",
+   "outfit": {
+    "id": "Player_Outfit_WorldTreeBoss001",
+    "icon": "img/items/T_itemicon_Armor_Player_Outfit_WorldTreeBoss001.webp"
+   },
+   "extreme": "Difficulté Extrême débloquée après avoir vaincu Panthalus en Extrême.",
+   "notes": [
+    "Une fois le boss vaincu, une mission s'ouvre automatiquement : une certaine adversaire déchue apparaît sur la plage derrière la zone de départ. La terminer donne l'Œuf d'Astralym.",
+    "Vaincre Astralym en Normal débloque la destination d'expédition « Laboratoire interdit » (Manuel d'entraînement XL, Cristal d'entraînement)."
+   ],
+   "quests": [
+    "Sub_BossCapture_WorldTreeDragon",
+    "Sub_BossRejoin_WorldTreeDragon"
+   ]
+  }
+ ]
+}

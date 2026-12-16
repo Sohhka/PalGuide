@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Pal } from '../lib/types'
 import { PalIcon } from './PalIcon'
 import { ElementDot, RarityBadge } from './badges'
@@ -9,12 +10,18 @@ export function PalCard({
   onHover,
   onLeave,
   selected = false,
+  dim = false,
+  footer,
 }: {
   pal: Pal
   onOpen: (pal: Pal) => void
   onHover?: (pal: Pal, rect: DOMRect) => void
   onLeave?: () => void
   selected?: boolean
+  /** carte atténuée (ex. Pal pas encore enregistré au Paldex de la save) */
+  dim?: boolean
+  /** ligne d'infos sous la rareté (ex. captures de la save) */
+  footer?: ReactNode
 }) {
   return (
     <button
@@ -23,7 +30,7 @@ export function PalCard({
       onMouseLeave={() => onLeave?.()}
       className={`hud-corners group relative flex flex-col items-center gap-2 border bg-[var(--color-surface)] p-3 text-center transition-colors ${
         selected ? 'is-active border-[var(--color-brand)]' : 'border-[var(--color-border)] hover:bg-[var(--color-surface-2)]'
-      }`}
+      } ${dim ? 'opacity-55 hover:opacity-100' : ''}`}
     >
       <div className="absolute left-2 top-2 flex gap-1">
         {pal.elements.map((e) => (
@@ -37,6 +44,7 @@ export function PalCard({
         <div className="mt-1 flex justify-center">
           <RarityBadge rarity={pal.rarity} />
         </div>
+        {footer && <div className="mt-1.5 flex flex-wrap justify-center gap-1">{footer}</div>}
       </div>
     </button>
   )

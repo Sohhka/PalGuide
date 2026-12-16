@@ -1,5 +1,6 @@
 import { palByKey } from '../data'
-import type { ImportedPal, ImportedSave, PalLocation, SaveBase, SavePlayer } from './types'
+import { recruitOf } from './towerBosses'
+import type { ImportedPal, ImportedSave, PalLocation, SaveBase, SavePlayer, SaveRecruit } from './types'
 
 const LOCATION_ORDER: Record<PalLocation, number> = { party: 0, palbox: 1, base: 2 }
 
@@ -40,6 +41,8 @@ interface RawImport {
   bases?: SaveBase[]
   pals: {
     instanceId: string | null
+    characterId?: string
+    uniqueNpcId?: string | null
     species: string
     isBoss: boolean
     gender: 'male' | 'female' | null
@@ -58,8 +61,17 @@ interface RawImport {
 
 /** Transforme la sortie brute de l'import en ImportedSave (résout espèces -> clés, filtre humains). */
 export function resolveImport(raw: RawImport): ImportedSave {
+  // Boss de tour recrutés : relevés AVANT le filtre des humains (Zoe recrutée = humain "GrassBoss")
+  const recruits: SaveRecruit[] = []
+  for (const p of raw.pals) {
+    const r = recruitOf(p)
+    if (r) {
+      recruits.push({ ...r, characterId: p.characterId ?? '', ownerUid: p.ownerUid, level: p.level, location: p.location })
+    }
+  }
+
   const pals: ImportedPal[] = raw.pals
-    .map((p) => ({
+    .map(({ uniqueNpcId: _npc, ...p }) => ({
       ...p,
       stars: typeof p.stars === 'number' ? Math.max(0, Math.min(4, p.stars)) : 0,
       palKey: palByKey.has(p.species) ? p.species : null,
@@ -79,7 +91,20 @@ export function resolveImport(raw: RawImport): ImportedSave {
     players: raw.players,
     pals,
     bases: Array.isArray(raw.bases) ? raw.bases : [],
+    recruits,
   }
+}
+
+/** Joueur sélectionné (ou, à défaut, celui qui a le plus de Pals = personnage principal). */
+export function playerOf(save: ImportedSave | null, uid?: string | null): SavePlayer | null {
+  if (!save || !save.players.length) return null
+  return save.players.find((p) => p.uid === uid) ?? [...save.players].sort((a, b) => b.palCount - a.palCount)[0]
+}
+
+/** Boss de tour recrutés par un personnage. */
+export function recruitsOf(save: ImportedSave | null, uid?: string | null): SaveRecruit[] {
+  const all = save?.recruits ?? []
+  return uid ? all.filter((r) => r.ownerUid === uid) : all
 }
 
 /** Bases de la save (positions monde), filtrées sur la guilde du personnage si connue. */

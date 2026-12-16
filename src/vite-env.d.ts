@@ -3,6 +3,7 @@
 interface ImportedPalRaw {
   instanceId: string | null
   characterId: string
+  uniqueNpcId?: string | null
   species: string
   isBoss: boolean
   gender: 'male' | 'female' | null
@@ -34,6 +35,7 @@ interface ImportSaveResult {
       techPoint?: number | null
       bossTechPoint?: number | null
       palboxId?: string | null
+      progress?: import('./lib/types').PlayerProgress | null
     }[]
     pals: ImportedPalRaw[]
   }

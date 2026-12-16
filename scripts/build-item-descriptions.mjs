@@ -75,7 +75,8 @@ async function main() {
   const catalog = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'items-catalog.json'), 'utf8'))
   const { items } = JSON.parse(readFileSync(join(PST, 'items.json'), 'utf8'))
   const enDesc = {}
-  for (const it of items) if (it.asset && it.description) enDesc[it.asset] = it.description.replace(/\r?\n/g, ' ').trim()
+  // repli anglais du jeu : retire le balisage |mot| du texte riche
+  for (const it of items) if (it.asset && it.description) enDesc[it.asset] = it.description.replace(/\r?\n/g, ' ').replace(/\|([^|]*)\|/g, '$1').trim()
 
   // StaticId -> slug depuis /fr/Items (data-hover ?s=Items%2F<id>, href = slug)
   const frItems = await fetchItems('fr-items.html', 'https://paldb.cc/fr/Items')

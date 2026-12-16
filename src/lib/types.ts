@@ -99,6 +99,10 @@ export interface Pal {
   drops: Drop[]
   description: string | null
   iconUrl: string
+  /** Pal unique (un seul exemplaire, ne se reproduit pas), ex. Astralym */
+  unique?: boolean
+  /** comment l'obtenir quand ce n'est ni par capture ni par reproduction */
+  obtain?: string
 }
 
 export interface PassiveInfo {
@@ -124,6 +128,8 @@ export type PalLocation = 'party' | 'palbox' | 'base'
 
 export interface ImportedPal {
   instanceId: string | null
+  /** identifiant exact dans la save (ex. GYM_ElecPanda_Otomo) ; absent des imports anciens */
+  characterId?: string
   species: string
   palKey: string | null // clé PalGuide résolue (null = humain/inconnu)
   isBoss: boolean
@@ -160,6 +166,41 @@ export interface SavePlayer {
   techPoint?: number | null
   bossTechPoint?: number | null
   palboxId?: string | null // GUID du conteneur boîte à Pals (pour créer des Pals)
+  progress?: PlayerProgress | null // absent des imports antérieurs à la v1.1.0
+}
+
+/** Progression d'un joueur, lue dans sa save (RecordData + missions). */
+export interface PlayerProgress {
+  /** victoires contre les boss de tour : "GrassBoss_Normal" -> nombre */
+  towerBoss: Record<string, number>
+  questsDone: string[]
+  questsActive: string[]
+  /** clés internes des espèces enregistrées au Paldex (casse variable selon la version) */
+  paldeck: string[]
+  captures: Record<string, number>
+  captureBonus: Record<string, number>
+  relics: number
+  notes: number
+  alphas: number
+  areas: number
+  fish: number
+  dungeons: number
+  oilrigs: number
+  camps: number
+  treasures: number
+  mutations: number
+  awakenings: number
+  gameCleared: boolean
+}
+
+/** Boss de tour recruté (humain ou duo) trouvé dans la save. */
+export interface SaveRecruit {
+  bossKey: string // ex. GrassBoss
+  kind: 'human' | 'duo'
+  characterId: string
+  ownerUid: string | null
+  level: number
+  location: PalLocation
 }
 
 export interface ImportedSave {
@@ -168,6 +209,8 @@ export interface ImportedSave {
   players: SavePlayer[]
   pals: ImportedPal[]
   bases?: SaveBase[]
+  /** boss de tour recrutés (humains filtrés de `pals` + duos), absent des imports anciens */
+  recruits?: SaveRecruit[]
   /** chemin du Level.sav source (pour l'éditeur ; app de bureau uniquement) */
   levelPath?: string
 }

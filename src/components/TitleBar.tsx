@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Minus, Square, Copy, X, Sparkles } from 'lucide-react'
+import { meta } from '../data'
 
 // Logo de l'app : affiche public/logo.png s'il existe, sinon un repli.
 function LogoMark() {
@@ -38,7 +39,7 @@ export function TitleBar() {
         <LogoMark />
         <span className="text-xs font-extrabold tracking-wide">
           PalGuide
-          <span className="ml-2 font-semibold text-[var(--color-faint)]">Palworld 1.0</span>
+          <span className="ml-2 font-semibold text-[var(--color-faint)]">Palworld {meta.gameVersion}</span>
         </span>
       </div>
 

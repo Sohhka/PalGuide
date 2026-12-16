@@ -58,6 +58,11 @@ export interface BreedingGraph {
   pairToChild: Map<string, number>
   /** parent -> ensemble des enfants atteignables directement */
   parentToChildren: Map<number, Set<number>>
+  /** genres imposés d'une recette, clé "p1-p2-enfant" (ordre de la recette) ->
+   *  [g1, g2] avec 0 = indifférent, 1 = mâle, 2 = femelle (ex. Katress ♀ + Wixen ♂) */
+  genderRules: Map<string, [number, number]>
+  /** paires "min-max" dont l'enfant dépend du genre des parents -> enfants possibles */
+  genderedPairs: Map<string, number[]>
 }
 
 // ---- Équipement (armes/armures/planeurs/accessoires) : chargé à la demande ----
@@ -148,13 +153,22 @@ let breedingPromise: Promise<BreedingGraph> | null = null
 export function loadBreedingGraph(): Promise<BreedingGraph> {
   if (!breedingPromise) {
     breedingPromise = import('./breeding.json').then((mod) => {
+      // ligne = [parent1, parent2, enfant] ou [parent1, parent2, enfant, genre1, genre2]
       const pairs = (mod.default as { pairs: number[][] }).pairs
       const childToParents = new Map<number, [number, number][]>()
       const pairToChild = new Map<string, number>()
       const parentToChildren = new Map<number, Set<number>>()
-      for (const [a, b, child] of pairs) {
+      const genderRules = new Map<string, [number, number]>()
+      const genderedPairs = new Map<string, number[]>()
+      for (const [a, b, child, ga = 0, gb = 0] of pairs) {
         const lo = Math.min(a, b)
         const hi = Math.max(a, b)
+        if (ga || gb) {
+          genderRules.set(`${a}-${b}-${child}`, [ga, gb])
+          const k = `${lo}-${hi}`
+          if (!genderedPairs.has(k)) genderedPairs.set(k, [])
+          genderedPairs.get(k)!.push(child)
+        }
         pairToChild.set(`${lo}-${hi}`, child)
         if (!childToParents.has(child)) childToParents.set(child, [])
         childToParents.get(child)!.push([a, b])
@@ -163,7 +177,7 @@ export function loadBreedingGraph(): Promise<BreedingGraph> {
           parentToChildren.get(parent)!.add(child)
         }
       }
-      return { childToParents, pairToChild, parentToChildren }
+      return { childToParents, pairToChild, parentToChildren, genderRules, genderedPairs }
     })
   }
   return breedingPromise

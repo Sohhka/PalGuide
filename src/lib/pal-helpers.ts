@@ -47,6 +47,7 @@ export function totalWork(pal: Pal): number {
 
 // Probabilité de genre lisible
 export function genderText(maleProbability: number): string {
+  if (maleProbability < 0) return 'Sans genre' // ex. Astralym
   if (maleProbability === 100) return '100 % ♂'
   if (maleProbability === 0) return '100 % ♀'
   return `${maleProbability} % ♂ / ${100 - maleProbability} % ♀`

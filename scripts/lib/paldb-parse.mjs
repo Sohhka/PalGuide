@@ -80,7 +80,11 @@ function findCardByTitle($, matcher) {
   return found
 }
 
-export function parsePalPage(html) {
+// Depuis fin 2026, paldb chiffre ses data-hover (« ?s=LZ4q… ») : l'identifiant
+// interne n'est plus lisible, seul le lien (href = slug anglais, ex. "Roly_Poly")
+// l'est encore. On conserve donc ce slug (champ `slug`) pour que le scraper le
+// résolve en identifiant interne (voir resolveSlugs dans scrape-paldb.mjs).
+export function parsePalPage(html, { internal = null } = {}) {
   const $ = cheerio.load(html)
   const rec = {
     element1: null,
@@ -100,10 +104,14 @@ export function parsePalPage(html) {
   }
 
   // --- Icône du Pal (gère les sous-dossiers, ex. /Yakushima/) ---
+  // Le menu du site contient aussi des icônes PalIcon (marchands…) : on préfère
+  // celle du Pal demandé quand on connaît son nom interne.
+  const own = internal ? `T_${internal}_icon_normal.webp`.toLowerCase() : null
   $('img').each((_, el) => {
-    if (rec.iconUrl) return
     const src = $(el).attr('src') || ''
-    if (/\/PalIcon\/Normal\/.*_icon_normal\.webp/.test(src)) rec.iconUrl = src
+    if (!/\/PalIcon\/Normal\/.*_icon_normal\.webp/.test(src)) return
+    if (own && src.toLowerCase().endsWith(own)) rec.iconUrl = src
+    else if (!rec.iconUrl && !own) rec.iconUrl = src
   })
 
   // --- Cards clé/valeur (Stats, Others, Movement) ---
@@ -172,8 +180,12 @@ export function parsePalPage(html) {
     const $el = $(el)
     const head = clean($el.find('.itemHead').first().text())
     const level = num((head.match(/Lv\.?\s*(\d+)/) || [])[1])
-    const nameLink = $el.find('a[data-hover*="Waza"]').first()
+    // ancien format : data-hover lisible (EPalWazaID::X) ; nouveau : chiffré -> on
+    // prend le lien du titre (href = slug EN, résolu ensuite par le scraper)
+    let nameLink = $el.find('a[data-hover*="Waza"]').first()
+    if (!nameLink.length) nameLink = $el.find('.itemHead .align-self-center a').first()
     const internalId = wazaInternal(nameLink.attr('data-hover'))
+    const slug = nameLink.attr('href') || null
     const frName = clean(nameLink.text()) || null
     // élément via classe element_color_0X
     let elementIndex = null
@@ -200,16 +212,18 @@ export function parsePalPage(html) {
     })
     $el.find('div').each((_, d) => {
       const t = clean($(d).text())
-      if (/^Force\s*:/.test(t) || /^Power\s*:/.test(t)) {
+      if (/^(Force|Power|Puissance)\s*:/.test(t)) {
         power = num(t)
       }
     })
     const hasSkillFruit = $el.find('a[href*="Skill_Fruit"], img[src*="SkillCard"]').length > 0
+    const notInheritable = $el.find('img[src*="skill_lock"]').length > 0
     const description = clean($el.find('> .card-body, .card-body').last().text()) || null
     if (level != null || internalId) {
       rec.activeSkills.push({
         level,
         internalId,
+        slug,
         frName,
         elementIndex,
         rangeMin,
@@ -217,6 +231,7 @@ export function parsePalPage(html) {
         cooldown,
         power,
         hasSkillFruit,
+        notInheritable,
         description,
       })
     }
@@ -247,10 +262,11 @@ export function parsePalPage(html) {
             rate = clean(rate.replace(/Lv\.?\s*\d+/i, ''))
           }
         }
-        const key = `${internal}|${quantity}|${rate}|${levelGate}`
+        const slug = link.attr('href') || null
+        const key = `${internal || slug}|${quantity}|${rate}|${levelGate}`
         if (seen.has(key)) return
         seen.add(key)
-        rec.drops.push({ internal, name, iconUrl, quantity, rate, levelGate })
+        rec.drops.push({ internal, slug, name, iconUrl, quantity, rate, levelGate })
       })
   }
 

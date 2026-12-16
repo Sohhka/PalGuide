@@ -7,12 +7,41 @@ export function combosForChild(graph: BreedingGraph, childId: number): Pair[] {
   return graph.childToParents.get(childId) ?? []
 }
 
-/** Enfant produit par parent1 + parent2 (ordre indifférent). */
+/** Enfant produit par parent1 + parent2 (ordre indifférent). Pour les rares paires
+ *  dont le résultat dépend du genre, voir `childrenForPair`. */
 export function childForPair(graph: BreedingGraph, aId: number, bId: number): number | null {
   const lo = Math.min(aId, bId)
   const hi = Math.max(aId, bId)
   const c = graph.pairToChild.get(`${lo}-${hi}`)
   return c ?? null
+}
+
+/** Genre requis d'un parent : 0 = indifférent, 1 = mâle, 2 = femelle. */
+export type GenderReq = 0 | 1 | 2
+export type PairGenders = [GenderReq, GenderReq]
+
+/** Genres imposés pour la recette a + b -> enfant (dans l'ordre a, b), ou null si indifférents. */
+export function recipeGenders(graph: BreedingGraph, aId: number, bId: number, childId: number): PairGenders | null {
+  const direct = graph.genderRules.get(`${aId}-${bId}-${childId}`)
+  if (direct) return direct as PairGenders
+  const rev = graph.genderRules.get(`${bId}-${aId}-${childId}`)
+  return rev ? ([rev[1], rev[0]] as PairGenders) : null
+}
+
+export interface PairResult {
+  child: number
+  /** genres requis (ordre a, b), null si le genre n'a pas d'importance */
+  genders: PairGenders | null
+}
+
+/** Enfant(s) possible(s) de a + b : un seul en général, plusieurs quand le genre compte. */
+export function childrenForPair(graph: BreedingGraph, aId: number, bId: number): PairResult[] {
+  const lo = Math.min(aId, bId)
+  const hi = Math.max(aId, bId)
+  const variants = graph.genderedPairs.get(`${lo}-${hi}`)
+  if (variants) return variants.map((child) => ({ child, genders: recipeGenders(graph, aId, bId, child) }))
+  const c = childForPair(graph, aId, bId)
+  return c == null ? [] : [{ child: c, genders: null }]
 }
 
 // ------------------------------------------------------------------ //

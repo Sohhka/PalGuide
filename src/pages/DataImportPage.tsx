@@ -35,9 +35,11 @@ import { UnlockChestsModal } from '../components/UnlockChestsModal'
 import { WorldChestsModal } from '../components/WorldChestsModal'
 import { RenameWorldModal } from '../components/RenameWorldModal'
 import { WorldOptionsModal } from '../components/WorldOptionsModal'
+import { ProgressPanel } from '../components/ProgressPanel'
 import { palByKey } from '../data'
 import { useStore } from '../store/useStore'
-import { resolveImport, LOCATION_LABEL, ivTotal, palsOfPlayer } from '../lib/savedata'
+import { resolveImport, LOCATION_LABEL, ivTotal, palsOfPlayer, recruitsOf } from '../lib/savedata'
+import { duoOf } from '../lib/towerBosses'
 import { palMatches } from '../lib/pal-helpers'
 import type { ImportedPal, PalLocation, Pal } from '../lib/types'
 
@@ -312,6 +314,8 @@ export function DataImportPage() {
       {/* Résumé + liste */}
       {importedSave && (
         <>
+          {currentPlayer && <ProgressPanel player={currentPlayer} recruits={recruitsOf(importedSave, currentPlayer.uid)} />}
+
           <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatCard icon={<Users size={16} />} label="Total Pals" value={myPals.length} accent />
             <StatCard icon={<Swords size={16} />} label="Équipe" value={counts.party} />
@@ -410,15 +414,19 @@ function ImportedPalRow({ pal, onOpen, onEdit }: { pal: ImportedPal; onOpen: (p:
   const p = pal.palKey ? palByKey.get(pal.palKey) : null
   if (!p) return null
   const LocIcon = LOC_ICON[pal.location]
+  // Duo de boss de tour recruté (ex. GYM_ElecPanda_Otomo = « Zoe & Grizzbolt »)
+  const duo = duoOf(pal.characterId)
+  const speciesName = duo ? duo.duo.name : p.name
   return (
     <div className="group flex items-center gap-3 border border-[var(--color-border)] bg-[var(--color-surface)] p-2.5 transition-colors hover:border-[var(--color-brand)] hover:bg-[var(--color-surface-2)]">
       <button onClick={() => onOpen(p)} className="flex min-w-0 flex-1 items-center gap-3 text-left" title="Voir la fiche">
-        <PalIcon pal={p} size={44} ring />
+        <PalIcon pal={duo?.duo.icon ? { ...p, iconUrl: duo.duo.icon } : p} size={44} ring />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="truncate font-bold">{pal.nickname || p.name}</span>
-            {pal.nickname && <span className="truncate text-xs text-[var(--color-faint)]">{p.name}</span>}
+            <span className="truncate font-bold">{pal.nickname || speciesName}</span>
+            {pal.nickname && <span className="truncate text-xs text-[var(--color-faint)]">{speciesName}</span>}
             {pal.isBoss && <span className="chip bg-[var(--color-surface-2)] text-[10px] text-[var(--color-warn)]">Alpha</span>}
+            {duo && <span className="chip bg-[var(--color-surface-2)] text-[10px] text-[var(--rar-epic)]">Boss de tour</span>}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="chip bg-[var(--color-surface-2)] text-[10px] text-[var(--color-muted)]">Niv. {pal.level}</span>

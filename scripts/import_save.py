@@ -162,6 +162,19 @@ def normalize_species(cid):
     return cid
 
 
+def resolve_species(cid):
+    """CharacterID de la save -> (espece, est_un_boss_alpha).
+
+    v1.1 : les Pals "compagnons" possedes ont un suffixe _otomo / _Otomo :
+    l'Astralym de l'oeuf de mission (BOSS_WorldTreeDragon_otomo) et les Pals des
+    boss de tour recrutes (GYM_ElecPanda_Otomo...). Ce ne sont pas des alphas.
+    """
+    species = normalize_species(cid)
+    if species.lower().endswith("_otomo"):
+        return species[: -len("_otomo")], False
+    return species, species != cid
+
+
 def unlocked_flags(record_data, field):
     """GUIDs (minuscule, sans tiret) des drapeaux à True dans record_data[field]."""
     out = []
@@ -174,6 +187,77 @@ def unlocked_flags(record_data, field):
     except Exception:
         pass
     return out
+
+
+def _record_map(record_data, field):
+    """MapProperty de RecordData -> dict {clé: valeur} (valeurs déballées)."""
+    out = {}
+    try:
+        for e in scalar(record_data[field]):
+            k = scalar(e.get("key"))
+            if isinstance(k, str):
+                out[k] = scalar(e.get("value"))
+    except Exception:
+        pass
+    return out
+
+
+def _record_int(record_data, field):
+    v = scalar(record_data.get(field)) if field in record_data else None
+    return v if isinstance(v, int) and not isinstance(v, bool) else 0
+
+
+def _true_count(record_data, field):
+    return sum(1 for v in _record_map(record_data, field).values() if v in (True, 1))
+
+
+def quest_names(sd, field):
+    """Noms des missions : tableau de noms (terminées) ou de structs QuestName (en cours)."""
+    out = []
+    try:
+        for q in scalar(sd[field]).get("values", []):
+            n = scalar(q.get("QuestName")) if isinstance(q, dict) else q
+            if isinstance(n, str):
+                out.append(n)
+    except Exception:
+        pass
+    return out
+
+
+def extract_progress(sd, rec):
+    """Progression du joueur, ou None si illisible (n'empêche jamais l'import des Pals)."""
+    try:
+        return _extract_progress(sd, rec)
+    except Exception:
+        return None
+
+
+def _extract_progress(sd, rec):
+    """Progression du joueur (save joueur) : Paldex, captures, boss de tour, missions, collectes."""
+    ints = lambda field: {k: v for k, v in _record_map(rec, field).items()
+                          if isinstance(v, int) and not isinstance(v, bool)}
+    return {
+        # "GrassBoss_Normal" -> nb de victoires (difficultés : Normal, Hard, …)
+        "towerBoss": ints("TowerBossDefeatCount"),
+        "questsDone": quest_names(sd, "CompletedQuestArray_FullRelease"),
+        "questsActive": quest_names(sd, "OrderedQuestArray_FullRelease"),
+        # clés internes des espèces (casse variable selon la version : Sheepball / SheepBall)
+        "paldeck": [k for k, v in _record_map(rec, "PaldeckUnlockFlag").items() if v in (True, 1)],
+        "captures": ints("PalCaptureCount"),
+        "captureBonus": ints("PalCaptureBonusCount"),
+        "relics": _true_count(rec, "RelicObtainForInstanceFlag"),
+        "notes": _true_count(rec, "NoteObtainForInstanceFlag"),
+        "alphas": _true_count(rec, "NormalBossDefeatFlag"),
+        "areas": _true_count(rec, "FindAreaFlagMap"),
+        "fish": sum(v for v in ints("FishingCountMap").values()),
+        "dungeons": _record_int(rec, "NormalDungeonClearCount") + _record_int(rec, "FixedDungeonClearCount"),
+        "oilrigs": _record_int(rec, "OilrigClearCount"),
+        "camps": _record_int(rec, "CampConqueredCount"),
+        "treasures": _record_int(rec, "FoundTreasureCount"),
+        "mutations": _record_int(rec, "MutationCount"),
+        "awakenings": _record_int(rec, "AwakeningCount"),
+        "gameCleared": scalar(rec.get("bIsGameCleared")) is True if "bIsGameCleared" in rec else False,
+    }
 
 
 def extract_bases(lvl):
@@ -226,6 +310,7 @@ def extract(level_path, player_paths):
                     "fastTravel": unlocked_flags(rec, "FastTravelPointUnlockFlag"),
                     "techPoint": scalar(sd.get("TechnologyPoint", {})) if "TechnologyPoint" in sd else None,
                     "bossTechPoint": scalar(sd.get("bossTechnologyPoint", {})) if "bossTechnologyPoint" in sd else None,
+                    "progress": extract_progress(sd, rec),
                 }
         except Exception:
             continue
@@ -312,11 +397,15 @@ def extract(level_path, player_paths):
         stars = (rank_v - 1) if isinstance(rank_v, int) else 0
         stars = max(0, min(4, stars))
 
+        species, is_boss = resolve_species(cid)
+        # PNJ unique recruté (ex. boss de tour : UniqueNPCID = "GrassBoss" pour Zoe)
+        unique_npc = scalar(sp.get("UniqueNPCID", {})) if "UniqueNPCID" in sp else None
         pals.append({
             "instanceId": guid_str(e["key"].get("InstanceId")),
             "characterId": cid,
-            "species": normalize_species(cid),
-            "isBoss": normalize_species(cid) != cid,
+            "uniqueNpcId": unique_npc if isinstance(unique_npc, str) and unique_npc not in ("", "None") else None,
+            "species": species,
+            "isBoss": is_boss,
             "gender": gender,
             "level": lvl_v if isinstance(lvl_v, int) else 1,
             "stars": stars,
@@ -354,6 +443,7 @@ def extract(level_path, player_paths):
              "statusPoints": pdata.get("statusPoints", {}),
              "techPoint": (players_by_uid.get(uid) or {}).get("techPoint"),
              "bossTechPoint": (players_by_uid.get(uid) or {}).get("bossTechPoint"),
+             "progress": (players_by_uid.get(uid) or {}).get("progress"),
              "palboxId": (players_by_uid.get(uid) or {}).get("palbox")}
             for uid, pdata in players.items()
         ],

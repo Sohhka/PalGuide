@@ -48,9 +48,12 @@ export function CreatePalModal({
 
   // TOUTES les espèces, variantes incluses (Noct, Cryst, Terra, Aqua, Ignis, Lux…).
   // La grille défile : pas de troncature, sinon les Pals de dex élevé sont inatteignables.
+  // Sauf les Pals uniques (Astralym) : leur version « possédée » a un identifiant de
+  // save différent de l'espèce, une création naïve donnerait un Pal incohérent.
   const results = useMemo(() => {
-    if (!q.trim()) return palsSortedByDex
-    return palsSortedByDex.filter((p) => palMatches(p, q))
+    const creatable = palsSortedByDex.filter((p) => !p.unique)
+    if (!q.trim()) return creatable
+    return creatable.filter((p) => palMatches(p, q))
   }, [q])
 
   const availablePassives = useMemo(() => standardPassives.filter((p) => !passives.includes(p.key)), [passives])

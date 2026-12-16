@@ -86,7 +86,9 @@ export function PalEditModal({
   const skillName = (id: string) => skillMap.get(id)?.name ?? id
   const availableSkills = useMemo(() => {
     if (!cat) return []
-    const learn = cat.learn[pal.palKey ?? pal.species] ?? cat.learn[pal.species] ?? []
+    // identifiant exact d'abord (compagnons v1.1 : GYM_X_Otomo, BOSS_WorldTreeDragon_otomo…)
+    const exact = pal.characterId ? cat.learn[pal.characterId] : undefined
+    const learn = exact ?? cat.learn[pal.palKey ?? pal.species] ?? cat.learn[pal.species] ?? []
     const ids = learn.length ? learn : cat.skills.map((s) => s.id)
     return ids.filter((id) => !skills.includes(id) && skillMap.has(id))
   }, [cat, pal, skills, skillMap])

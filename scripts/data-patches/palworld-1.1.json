@@ -1,0 +1,77 @@
+{
+  "$comment": "Correctifs Palworld v1.1 « Side by Side » (15/12/2026), appliqués par scrape-paldb.mjs et build-data.mjs tant que PalCalc / paldb.cc n'intègrent pas la 1.1. Chaque entrée est ignorée automatiquement dès que la source amont la contient. Source des données : PalworldSaveTools v2.4.6 (game_data 1.1, MIT).",
+  "gameVersion": "1.1",
+  "uniqueCombos": [
+    { "parents": ["FlowerDoll", "LeafPrincess"], "child": "LilyQueen" },
+    { "parents": ["GhostBeast", "WhiteShieldDragon"], "child": "BlackGriffon" },
+    { "parents": ["LotusDragon", "GhostDragon"], "child": "BlueSkyDragon" },
+    { "parents": ["MoonChild", "GrimGirl"], "child": "MoonQueen" },
+    { "parents": ["RedArmorBird", "SnowPeafowl"], "child": "Horus" },
+    { "parents": ["SkyDragon", "BlueThunderHorse"], "child": "ThunderDragonMan" },
+    { "parents": ["SleeveRabbit", "WhiteTiger"], "child": "SnowTigerBeastman" },
+    { "parents": ["ThunderBird", "GrassPanda"], "child": "ElecPanda" }
+  ],
+  "extraPals": [
+    {
+      "internal": "WorldTreeDragon",
+      "statsFrom": "BOSS_WorldTreeDragon_otomo",
+      "paldbSlug": "Astralym",
+      "id": 9001,
+      "dex": 204,
+      "name": "Astralym",
+      "nameEn": "Astralym",
+      "unique": true,
+      "obtain": "Pal unique : Œuf d'Astralym, récompense de la mission reçue après avoir vaincu le boss de l'Arbre-Monde (v1.1). Ne se reproduit pas.",
+      "guaranteedPassives": ["WorldTreeDragon"],
+      "pal": {
+        "variant": false,
+        "elements": [],
+        "rarity": 10,
+        "size": "XL",
+        "genus": null,
+        "genusKey": null,
+        "nocturnal": false,
+        "predator": false,
+        "price": 10000,
+        "minLevel": null,
+        "maxLevel": null,
+        "maleProbability": -1,
+        "breedingPower": 10,
+        "breedingPriority": 1000,
+        "stats": { "hp": 180, "meleeAttack": 100, "shotAttack": 160, "defense": 160, "stamina": 100, "craftSpeed": 100, "food": 0 },
+        "speeds": { "walk": 400, "run": 2000, "rideSprint": 3000, "transport": 1000 },
+        "work": {},
+        "captureRateCorrect": 1,
+        "partnerSkill": {
+          "title": "Anagenèse",
+          "description": "Permet de voler en ne faisant qu'un avec Astralym et immunise contre toutes les altérations d'état. En visant pendant le vol, permet d'utiliser Ravage-Monde. Lorsque la compétence est activée en visant, l'attaque et la défense d'Astralym augmentent de 50 % (rang 1) à 250 % (rang 5) et ses compétences actives sont remplacées par des compétences exclusives. Au bout d'un certain temps, une gigantesque explosion d'une puissance phénoménale se déclenche, puis tout revient à la normale. Un seul spécimen peut être invoqué dans la base. Lorsqu'il est dans la base, il reste en permanence dans le ciel au-dessus de celle-ci et affronte les intrus.",
+          "noStack": false,
+          "effects": [],
+          "maxRank": 5,
+          "iconUrl": "https://cdn.paldb.cc/image/Pal/Texture/UI/InGame/T_icon_skill_pal_000.webp"
+        },
+        "activeSkills": [
+          { "level": 1, "key": "Unique_WorldTreeDragon_PaldiumShot", "name": "Ravage-Monde", "element": null, "power": 400, "cooldown": 5, "rangeMin": 0, "rangeMax": 5000, "hasSkillFruit": false, "canInherit": false },
+          { "level": 7, "key": "Unique_WorldTreeDragon_PaldiumRain", "name": "Déluge Sidéral", "element": null, "power": 500, "cooldown": 5, "rangeMin": 0, "rangeMax": 9999, "hasSkillFruit": false, "canInherit": false },
+          { "level": 15, "key": "Unique_WorldTreeDragon_PaldiumCannon", "name": "Hyper Blazar", "element": null, "power": 700, "cooldown": 20, "rangeMin": 0, "rangeMax": 5000, "hasSkillFruit": false, "canInherit": false },
+          { "level": 22, "key": "DragonMeteor" },
+          { "level": 30, "key": "RockBeat" },
+          { "level": 40, "key": "HolyBlast" },
+          { "level": 50, "key": "CommetRain" },
+          { "level": 70, "key": "Psychokinesis" }
+        ],
+        "drops": [],
+        "description": "Vestige d'un mystérieux Pal qui s'abattit sur Palpagos dans un passé lointain. Porteur de la Calamité, il sema la destruction avant d'être scellé pendant des siècles. Il fut finalement vaincu par un certain Paldresseur.",
+        "iconUrl": "https://cdn.paldb.cc/image/Pal/Texture/PalIcon/Normal/T_WorldTreeDragon_icon_normal.webp"
+      }
+    }
+  ],
+  "extraPassives": {
+    "WorldTreeDragon": {
+      "name": "Homéostasie",
+      "description": "Régénération auto des PV du Pal +1000 %. Monté, annule les dégâts que le joueur subit des attaques ennemies (hors effets de K.O.). Les ressources de l'Arbre-Monde ne disparaissent pas à l'approche.",
+      "rank": 5
+    }
+  },
+  "learnAliases": { "WorldTreeDragon": "BOSS_WorldTreeDragon_otomo" }
+}

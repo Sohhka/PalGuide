@@ -4,7 +4,7 @@
 
 # PalGuide
 
-**Application de bureau — non officiel pour Palworld 1.0, en français.**
+**Application de bureau — non officiel pour Palworld 1.1, en français.**
 
 Paldex complet · Calculateur de reproduction (chemins complets) · Taux de capture · Team Builder
 
@@ -14,12 +14,13 @@ Paldex complet · Calculateur de reproduction (chemins complets) · Taux de capt
 
 ## ✨ Fonctionnalités
 
-- 📖 **Paldex** — les 299 Pals de Palworld 1.0. Survole un Pal pour un aperçu rapide, clique pour ouvrir sa **fiche complète** (stats, éléments, aptitudes de travail, partner skill, passifs, compétences actives, drops, reproduction & capture).
-- 🥚 **Breeding** — calcul direct (Parent 1 + Parent 2 = enfant), **toutes les recettes** d'un Pal, **path finder** et **arbre de reproduction** en pyramide avec **génération automatique du chemin** depuis tes Pals et **planificateur de talents** : choisis les passifs visés et repère, parmi tes Pals importés, ceux qui les portent (leurs talents s'affichent dans l'arbre).
+- 📖 **Paldex** — les 300 Pals de Palworld 1.1 (Astralym inclus). Survole un Pal pour un aperçu rapide, clique pour ouvrir sa **fiche complète** (stats, éléments, aptitudes de travail, partner skill, passifs, compétences actives, drops, reproduction & capture). Avec une save importée : **progression du Paldex** (enregistrés / manquants sur 288), nombre de **captures** par espèce et **bonus d'EXP de capture** encore à prendre.
+- 🥚 **Breeding** — calcul direct (Parent 1 + Parent 2 = enfant), **toutes les recettes** d'un Pal, **path finder** et **arbre de reproduction** en pyramide avec **génération automatique du chemin** depuis tes Pals et **planificateur de talents** : choisis les passifs visés et repère, parmi tes Pals importés, ceux qui les portent (leurs talents s'affichent dans l'arbre). **Probabilités par œuf** : chances d'obtenir les passifs voulus (gâteau spécial compris), de garder les meilleurs IVs des parents et genre de l'enfant, avec le nombre d'œufs à prévoir — parents saisis à la main ou choisis dans ta save.
+- 👑 **Boss de tour** (Palworld 1.1) — les 8 boss recrutables : **duos** (stats, travail, partner skill, compétences), **passifs exclusifs**, recrue humaine, **combinaison d'œuf** spéciale, tenue, et fin de jeu en difficulté **Extrême** (Panthalus, Zenara & Astralym). Avec une save importée : **victoires par difficulté**, **missions de recrutement** (terminées / en cours) et **boss recrutés**.
 - 🎯 **Capture** — estimation du taux de capture par sphère selon le niveau, les PV, la puissance de capture et le bonus dans le dos.
 - 🎒 **Objets** — recherche un objet pour voir **tous les Pals qui le lâchent**, avec la quantité et le taux de drop. Inclut les **plans (schematics) d'armes et d'armures** — de rareté rare à **légendaire** — avec le **boss/Pal qui les lâche** et s'ils sont aussi **trouvables en coffre**.
 - ⚔️ **Équipement** — base des **armes, armures, planeurs et accessoires** avec leurs **stats par rareté** (Commun → Légendaire) et leurs **matériaux de fabrication**.
-- 🎮 **Ma partie** — importe la **sauvegarde de ta partie** Palworld pour récupérer tes Pals (équipe, boîte, base) avec leurs **niveaux, IVs, passifs et étoiles de condensation**. Alimente aussi le path finder et le générateur d'équipe. *(Import : app de bureau, nécessite Python — voir plus bas.)*
+- 🎮 **Ma partie** — importe la **sauvegarde de ta partie** Palworld pour récupérer tes Pals (équipe, boîte, base) avec leurs **niveaux, IVs, passifs et étoiles de condensation**, et ta **progression** (Paldex, captures, effigies, notes, alphas, donjons, boss de tour…). Alimente aussi le path finder et le générateur d'équipe. *(Import : app de bureau, nécessite Python — voir plus bas.)*
 - ✏️ **Éditeur de sauvegarde** — modifie ta partie depuis « Ma partie » :
   - **Pals** : IVs, niveau (XP recalculée), condensation, genre, surnom, passifs et **compétences actives**.
   - **Créer n'importe quel Pal** — fais apparaître l'espèce de ton choix dans ta boîte (niveau/IVs/passifs choisis).
@@ -134,6 +135,8 @@ Les données sont générées puis embarquées dans `src/data/` (aucun appel ré
 |---|---|
 | **[PalCalc](https://github.com/tylercamp/palcalc)** (licence MIT) | Noyau : liste des Pals, stats, breeding power, **graphe de reproduction complet** (combos spéciaux inclus), aptitudes de travail, passifs, genres, noms FR. |
 | **[paldb.cc](https://paldb.cc)** | Élément par Pal, drops, partner skills, compétences apprises, taux de capture (`CaptureRateCorrect`), descriptions FR et images. |
+| **[PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools)** (licence MIT) | Données extraites du jeu, mises à jour en premier après un patch : objets, technologies, compétences, learnsets. |
+| `scripts/data-patches/*.json` | Correctifs d'un patch pas encore intégré par PalCalc / paldb.cc (ex. v1.1 : 8 combos uniques des boss de tour, Astralym). Chaque correctif est ignoré automatiquement dès que la source amont le contient. |
 
 Pour régénérer après une mise à jour du jeu :
 
@@ -145,6 +148,12 @@ git clone --depth 1 https://github.com/tylercamp/palcalc data/_sources/palcalc
 npm run scrape-paldb     # scrape paldb.cc (avec cache HTML)  -> data/_cache/paldb.json
 npm run build-data       # fusionne PalCalc + paldb           -> src/data/*.json
 npm run download-assets  # rapatrie les images en local       -> public/img/
+
+# 3) Catalogues de l'éditeur (après mise à jour de data/_sources/PalworldSaveTools)
+npm run build-game-catalogs      # technologies + compétences   -> scripts/tech_list.json, src/data/skills-catalog.json
+npm run build-items-catalog      # objets + icônes              -> src/data/items-catalog.json
+npm run build-item-descriptions  # descriptions, prix, recettes (à lancer APRÈS build-items-catalog)
+npm run build-tower-bosses       # guide des boss de tour + icônes -> src/data/tower-bosses.json, public/img/bosses/
 ```
 
 Options : `node scripts/scrape-paldb.mjs --parse` (re-parse le cache sans re-télécharger), `--force` (re-télécharge tout).
@@ -164,3 +173,5 @@ Electron · Vite · React · TypeScript · Tailwind CSS v4 · Zustand · React R
 ## ⚠️ Notes
 
 - Le **taux de capture** est une *estimation* calibrée sur les valeurs de référence : la formule native du jeu n'est pas publiée. Les valeurs sans bonus correspondent aux calculateurs de référence.
+- Les **probabilités par œuf** suivent le modèle de **PalCalc** (mécaniques vérifiées par rétro-ingénierie sur Palworld 1.0.5) : œufs mutés, gâteaux à bonus d'IV et rares ajouts aléatoires ratés ne sont pas modélisés.
+- Les noms des **passifs exclusifs des boss de tour** (nouveaux en 1.1) sont affichés en anglais tant que leurs noms français officiels ne sont pas disponibles ; leurs descriptions sont traduites par PalGuide.

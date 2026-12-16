@@ -12,14 +12,20 @@ import type { Pal } from '../lib/types'
 import { useStore } from '../store/useStore'
 import {
   combosForChild,
-  childForPair,
+  childrenForPair,
+  recipeGenders,
   computeShortestSteps,
   buildOptimalTree,
   treeToSteps,
 } from '../lib/breeding'
+import { GenderMark } from '../components/RecipeRow'
+import { BreedOddsPanel } from '../components/BreedOddsPanel'
 import { ownedKeysFromImport } from '../lib/savedata'
 
 type Tab = 'calc' | 'combos' | 'path'
+
+/** Pals pouvant participer à la reproduction (les Pals uniques comme Astralym en sont exclus). */
+const canBreed = (p: Pal) => !p.unique
 
 export function BreedingPage() {
   const graph = useBreedingGraph()
@@ -88,37 +94,71 @@ function TabBtn({ active, onClick, icon, children }: { active: boolean; onClick:
 function ForwardCalc({ graph }: { graph: NonNullable<ReturnType<typeof useBreedingGraph>> }) {
   const [p1, setP1] = useState<Pal | null>(null)
   const [p2, setP2] = useState<Pal | null>(null)
-  const childId = p1 && p2 ? childForPair(graph, p1.id, p2.id) : null
-  const child = childId != null ? palById.get(childId) : null
+  const results = useMemo(
+    () => (p1 && p2 ? childrenForPair(graph, p1.id, p2.id) : []),
+    [graph, p1, p2],
+  )
+  const gendered = results.some((r) => r.genders)
 
   return (
-    <div className="card p-5">
-      <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
-        <PalPickerButton value={p1} onChange={setP1} placeholder="Parent 1 ♂" />
-        <Plus className="mx-auto hidden text-[var(--color-faint)] sm:block" />
-        <PalPickerButton value={p2} onChange={setP2} placeholder="Parent 2 ♀" />
-        <Equal className="mx-auto hidden text-[var(--color-faint)] sm:block" />
-        <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-soft)] p-3">
-          {child ? (
-            <Link to={`/paldex/${child.key}`} className="flex items-center gap-3">
-              <PalIcon pal={child} size={48} ring />
-              <div>
-                <div className="font-bold">{child.name}</div>
-                <PalTypeBadges pal={child} size="sm" />
+    <>
+      <div className="card p-5">
+        <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
+          <PalPickerButton value={p1} onChange={setP1} placeholder="Parent 1" filter={canBreed} />
+          <Plus className="mx-auto hidden text-[var(--color-faint)] sm:block" />
+          <PalPickerButton value={p2} onChange={setP2} placeholder="Parent 2" filter={canBreed} />
+          <Equal className="mx-auto hidden text-[var(--color-faint)] sm:block" />
+          <div className="space-y-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-soft)] p-3">
+            {results.length > 0 && p1 && p2 ? (
+              results.map(({ child: childId, genders }) => {
+                const child = palById.get(childId)
+                if (!child) return null
+                return (
+                  <Link key={childId} to={`/paldex/${child.key}`} className="flex items-center gap-3">
+                    <PalIcon pal={child} size={48} ring />
+                    <div className="min-w-0">
+                      <div className="font-bold">{child.name}</div>
+                      <PalTypeBadges pal={child} size="sm" />
+                      <GenderOdds pal={child} />
+                      {genders && (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-[var(--color-muted)]">
+                          {p1.name} <GenderMark g={genders[0]} label /> + {p2.name} <GenderMark g={genders[1]} label />
+                        </div>
+                      )}
+                    </div>
+                  </Link>
+                )
+              })
+            ) : (
+              <div className="py-3 text-center text-sm text-[var(--color-muted)]">
+                {p1 && p2 ? 'Aucun enfant pour cette paire.' : 'Choisis deux parents'}
               </div>
-            </Link>
-          ) : (
-            <div className="py-3 text-center text-sm text-[var(--color-muted)]">
-              {p1 && p2 ? 'Aucun enfant pour cette paire.' : 'Choisis deux parents'}
-            </div>
-          )}
+            )}
+          </div>
         </div>
+        {results.length > 0 && (
+          <div className="mt-3 text-center text-xs text-[var(--color-faint)]">
+            {gendered
+              ? 'Combinaison spéciale : le résultat dépend du genre de chaque parent (♂ mâle / ♀ femelle).'
+              : "Astuce : l'ordre et le genre des parents n'ont pas d'importance pour cette paire."}
+          </div>
+        )}
       </div>
-      {child && (
-        <div className="mt-3 text-center text-xs text-[var(--color-faint)]">
-          Astuce : l'ordre et le genre des parents n'ont pas d'importance pour le résultat.
-        </div>
-      )}
+      {p1 && p2 && results.length > 0 && <BreedOddsPanel p1={p1} p2={p2} />}
+    </>
+  )
+}
+
+/** Chances de genre de l'enfant (ratio de son espèce). */
+function GenderOdds({ pal }: { pal: Pal }) {
+  const m = pal.maleProbability
+  if (m == null) return null
+  if (m < 0) return <div className="mt-0.5 text-xs text-[var(--color-faint)]">Sans genre</div>
+  return (
+    <div className="mt-0.5 text-xs" title="Genre de l'enfant (ratio de l'espèce)">
+      <span style={{ color: '#5aa9e6' }}>♂ {m} %</span>
+      <span className="text-[var(--color-faint)]"> · </span>
+      <span style={{ color: '#e67ab0' }}>♀ {100 - m} %</span>
     </div>
   )
 }
@@ -169,12 +209,12 @@ function CombosFinder({
           </div>
           <div className="grid gap-2 lg:grid-cols-2">
             {combos.map(([a, b], i) => (
-              <RecipeRow key={i} a={a} b={b} child={target.id} highlightChild />
+              <RecipeRow key={i} a={a} b={b} child={target.id} highlightChild genders={recipeGenders(graph, a, b, target.id)} />
             ))}
           </div>
           {combos.length === 0 && (
             <div className="card py-10 text-center text-[var(--color-muted)]">
-              Aucune recette : ce Pal ne s'obtient pas par reproduction (uniquement capture / événement).
+              {target.obtain ?? "Aucune recette : ce Pal ne s'obtient pas par reproduction (uniquement capture / événement)."}
             </div>
           )}
         </>
@@ -271,7 +311,7 @@ function PathFinder({ graph }: { graph: NonNullable<ReturnType<typeof useBreedin
       <div className="card p-4">
         <div className="mb-2 text-sm font-semibold text-[var(--color-muted)]">Pal à obtenir</div>
         <div className="max-w-md">
-          <PalPickerButton value={target} onChange={setTarget} placeholder="Choisir la cible" />
+          <PalPickerButton value={target} onChange={setTarget} placeholder="Choisir la cible" filter={canBreed} />
         </div>
       </div>
 
@@ -285,7 +325,7 @@ function PathFinder({ graph }: { graph: NonNullable<ReturnType<typeof useBreedin
         </div>
       )}
       {result && result.reachable && (
-        <PathResult chain={result.chain} target={target!} />
+        <PathResult chain={result.chain} target={target!} graph={graph} />
       )}
 
       <PalPickerModal
@@ -301,9 +341,11 @@ function PathFinder({ graph }: { graph: NonNullable<ReturnType<typeof useBreedin
 function PathResult({
   chain,
   target,
+  graph,
 }: {
   chain: ReturnType<typeof treeToSteps>
   target: Pal
+  graph: NonNullable<ReturnType<typeof useBreedingGraph>>
 }) {
   if (chain.length === 0) {
     return (
@@ -336,7 +378,13 @@ function PathResult({
                 {i + 1}
               </span>
               <div className="flex-1">
-                <RecipeRow a={step.a} b={step.b} child={step.childId} highlightChild={isFinal} />
+                <RecipeRow
+                  a={step.a}
+                  b={step.b}
+                  child={step.childId}
+                  highlightChild={isFinal}
+                  genders={recipeGenders(graph, step.a, step.b, step.childId)}
+                />
               </div>
             </li>
           )

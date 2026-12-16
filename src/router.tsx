@@ -11,6 +11,7 @@ import { TeamBuilderPage } from './pages/TeamBuilderPage'
 import { NotesPage } from './pages/NotesPage'
 import { DataImportPage } from './pages/DataImportPage'
 import { MapPage } from './pages/MapPage'
+import { TowerBossPage } from './pages/TowerBossPage'
 import { AboutPage } from './pages/AboutPage'
 
 // HashRouter : fonctionne sans config serveur (ouverture directe du build, GitHub Pages, etc.)
@@ -25,6 +26,7 @@ export const router = createHashRouter([
       { path: 'breeding', element: <BreedingPage /> },
       { path: 'breeding/arbre', element: <BreedingTreePage /> },
       { path: 'capture', element: <CapturePage /> },
+      { path: 'boss', element: <TowerBossPage /> },
       { path: 'objets', element: <ItemsPage /> },
       { path: 'equipement', element: <EquipmentPage /> },
       { path: 'equipe', element: <TeamBuilderPage /> },

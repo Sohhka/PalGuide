@@ -1,9 +1,9 @@
 {
   "name": "palguide",
   "private": true,
-  "version": "1.0.6",
+  "version": "1.1.0",
   "type": "module",
-  "description": "PalGuide — compagnon Palworld 1.0 : Paldex, Breeding, Capture, Team Builder (FR)",
+  "description": "PalGuide — compagnon Palworld 1.1 : Paldex, Breeding, Boss de tour, Capture, Team Builder, éditeur de save (FR)",
   "author": "PalGuide",
   "main": "electron/main.cjs",
   "scripts": {
@@ -22,7 +22,9 @@
     "build-equipment": "node scripts/build-equipment.mjs",
     "build-schematics": "node scripts/build-schematics.mjs",
     "build-items-catalog": "node scripts/build-items-catalog.mjs",
-    "build-item-descriptions": "node scripts/build-item-descriptions.mjs"
+    "build-item-descriptions": "node scripts/build-item-descriptions.mjs",
+    "build-game-catalogs": "node scripts/build-game-catalogs.mjs",
+    "build-tower-bosses": "node scripts/build-tower-bosses.mjs"
   },
   "dependencies": {
     "fuse.js": "^7.0.0",

@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { BookOpen, Egg, Network, Target, Package, Users, StickyNote, Gamepad2, Map as MapIcon, Swords, Info } from 'lucide-react'
+import { BookOpen, Egg, Network, Target, Package, Users, StickyNote, Gamepad2, Map as MapIcon, Swords, Info, Crown } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { TitleBar } from './TitleBar'
 import { AutoReimport } from './AutoReimport'
@@ -11,6 +11,7 @@ const NAV: NavItem[] = [
   { to: '/breeding', label: 'Breeding', icon: Egg, end: true },
   { to: '/breeding/arbre', label: 'Arbre', icon: Network },
   { to: '/capture', label: 'Capture', icon: Target },
+  { to: '/boss', label: 'Boss', icon: Crown },
   { to: '/objets', label: 'Objets', icon: Package },
   { to: '/equipement', label: 'Équipement', icon: Swords },
   { to: '/equipe', label: 'Équipe', icon: Users },

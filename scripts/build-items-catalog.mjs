@@ -66,6 +66,14 @@ async function main() {
   mkdirSync(DEST_ICONS, { recursive: true })
   const existing = new Set(existsSync(DEST_ICONS) ? readdirSync(DEST_ICONS) : [])
   const fr = await frenchNames()
+  // Noms FR du catalogue précédent : conservés si le nom anglais du jeu a changé
+  // depuis la page paldb en cache (sinon l'objet repasserait en anglais).
+  const OUT = join(ROOT, 'src', 'data', 'items-catalog.json')
+  const prevFr = {}
+  if (existsSync(OUT)) {
+    for (const p of JSON.parse(readFileSync(OUT, 'utf8'))) if (p.nameEn) prevFr[p.id] = p.name
+  }
+  let frKept = 0
 
   const out = []
   let copied = 0, frDirect = 0, frViaEn = 0
@@ -85,6 +93,7 @@ async function main() {
     let nameFr = null
     if (fr.byId[id]) { nameFr = fr.byId[id]; frDirect++ }
     else if (fr.enToFr[norm(en)]) { nameFr = fr.enToFr[norm(en)]; frViaEn++ }
+    else if (prevFr[id]) { nameFr = prevFr[id]; frKept++ }
     const cat = it.type_a_display || ''
     // Équipement à données propres (arme/armure/planeur/accessoire…) : source
     // faisant autorité = items_dynamic (le stack flag par catégorie est peu fiable).
@@ -105,7 +114,7 @@ async function main() {
     })
   }
   out.sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-  writeFileSync(join(ROOT, 'src', 'data', 'items-catalog.json'), JSON.stringify(out))
-  console.log(`${out.length} items -> src/data/items-catalog.json | ${copied} icônes | FR: ${frDirect + frViaEn}/${out.length} (direct ${frDirect}, via EN ${frViaEn})`)
+  writeFileSync(OUT, JSON.stringify(out))
+  console.log(`${out.length} items -> src/data/items-catalog.json | ${copied} icônes | FR: ${frDirect + frViaEn + frKept}/${out.length} (direct ${frDirect}, via EN ${frViaEn}, conservés ${frKept})`)
 }
 main()

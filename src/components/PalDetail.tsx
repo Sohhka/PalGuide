@@ -207,17 +207,27 @@ export function PalDetail({ pal, onNavigate }: { pal: Pal; onNavigate?: () => vo
             <DropsTable pal={pal} />
           </Section>
 
-          <Section title="Reproduction & capture" icon={<Egg size={15} />}>
-            <div className="grid grid-cols-2 gap-2 text-sm">
-              <Info2 label="Breeding power" value={formatNumber(pal.breedingPower)} />
-              <Info2 label="Genre" value={genderText(pal.maleProbability)} />
-              <Info2 label="Niveau sauvage" value={pal.minLevel != null ? `${pal.minLevel}–${pal.maxLevel}` : 'Élevage/boss'} />
-              <Info2 label="Capture (corr.)" value={`×${pal.captureRateCorrect}`} />
-            </div>
-            <Link to={`/breeding?child=${pal.key}`} onClick={onNavigate} className="btn btn-brand mt-3 w-full">
-              Voir les combinaisons de breeding →
-            </Link>
-          </Section>
+          {pal.unique ? (
+            <Section title="Obtention" icon={<Egg size={15} />}>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <Info2 label="Genre" value={genderText(pal.maleProbability)} />
+                <Info2 label="Reproduction" value="Impossible" />
+              </div>
+              {pal.obtain && <p className="mt-3 text-sm leading-relaxed text-[var(--color-muted)]">{pal.obtain}</p>}
+            </Section>
+          ) : (
+            <Section title="Reproduction & capture" icon={<Egg size={15} />}>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <Info2 label="Breeding power" value={formatNumber(pal.breedingPower)} />
+                <Info2 label="Genre" value={genderText(pal.maleProbability)} />
+                <Info2 label="Niveau sauvage" value={pal.minLevel != null ? `${pal.minLevel}–${pal.maxLevel}` : 'Élevage/boss'} />
+                <Info2 label="Capture (corr.)" value={`×${pal.captureRateCorrect}`} />
+              </div>
+              <Link to={`/breeding?child=${pal.key}`} onClick={onNavigate} className="btn btn-brand mt-3 w-full">
+                Voir les combinaisons de breeding →
+              </Link>
+            </Section>
+          )}
         </div>
 
         <div className="space-y-4">

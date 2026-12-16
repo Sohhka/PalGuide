@@ -6,10 +6,14 @@
 //   paldb.cc : élément par Pal, capture, melee/shot, genus, drops, partner skill
 //              (FR + effets), niveaux + portée des active skills, description FR.
 //
+//   data-patches : correctifs d'un patch du jeu pas encore intégré par ces sources
+//              (combos uniques, nouveaux Pals, passifs) — voir scripts/data-patches/.
+//
 // Usage : node scripts/build-data.mjs   (lance `npm run scrape-paldb` avant si besoin)
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { loadPatches } from './lib/patches.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
@@ -86,6 +90,26 @@ const WORK_ICON_INDEX = {
 }
 const workIcon = (k) => `${CDN}/Pal/Texture/UI/InGame/T_icon_palwork_${WORK_ICON_INDEX[k]}.webp`
 
+// Genre requis d'un parent dans une recette : 0 = indifférent, 1 = mâle, 2 = femelle
+const GENDER_CODE = { WILDCARD: 0, MALE: 1, FEMALE: 2 }
+
+// Active skill : valeurs canoniques de PalCalc, niveau/portée de paldb, puis
+// surcharges explicites (correctifs de patch, compétences absentes de PalCalc).
+function buildActiveSkill(s, base, override = {}) {
+  return {
+    level: override.level ?? s.level ?? null,
+    key: override.key ?? s.internalId,
+    name: override.name ?? (base ? fr(base.LocalizedNames, base.Name) : s.frName ?? null),
+    element: 'element' in override ? override.element : (base?.ElementInternalName ?? null),
+    power: override.power ?? base?.Power ?? s.power ?? null,
+    cooldown: override.cooldown ?? base?.CooldownSeconds ?? s.cooldown ?? null,
+    rangeMin: override.rangeMin ?? s.rangeMin ?? null,
+    rangeMax: override.rangeMax ?? s.rangeMax ?? null,
+    hasSkillFruit: override.hasSkillFruit ?? base?.HasSkillFruit ?? s.hasSkillFruit ?? false,
+    canInherit: override.canInherit ?? base?.CanInherit ?? (s.notInheritable ? false : null),
+  }
+}
+
 // Retire les placeholders de localisation non résolus, ex. "{ReferenceMsgId_Xxx}"
 const stripRefs = (s) => (s ? s.replace(/\s*\{[A-Za-z0-9_]+\}/g, '').replace(/\s+/g, ' ').trim() : s)
 
@@ -103,6 +127,8 @@ function main() {
   if (!existsSync(PALDB_JSON)) {
     console.warn('⚠ data/_cache/paldb.json absent — lance `npm run scrape-paldb` d\'abord. Build partiel.')
   }
+  const patches = loadPatches()
+  const applied = { uniqueCombos: 0, extraPals: 0, extraPassives: 0, skipped: [] }
 
   // ---- Index interne -> id court (0..N-1) pour le graphe ----
   const internalToId = {}
@@ -135,6 +161,12 @@ function main() {
       inheritable: !!p.RandomInheritanceAllowed,
     }
   }
+  // passifs ajoutés par un patch (propres à un Pal : ni standard, ni héritables)
+  for (const [k, v] of Object.entries(patches.extraPassives)) {
+    if (passives[k]) { applied.skipped.push(`passif ${k} (déjà dans PalCalc)`); continue }
+    passives[k] = { standard: false, inheritable: false, ...v }
+    applied.extraPassives++
+  }
 
   // ---- pals.json ----
   const genderProb = db.BreedingGenderProbability || {}
@@ -150,21 +182,7 @@ function main() {
     // Active skills : niveau+portée de paldb, valeurs canoniques de PalCalc
     const activeSkills = (pd.activeSkills || [])
       .filter((s) => s.internalId)
-      .map((s) => {
-        const base = activeByInternal[s.internalId]
-        return {
-          level: s.level ?? null,
-          key: s.internalId,
-          name: base ? fr(base.LocalizedNames, base.Name) : s.frName,
-          element: base?.ElementInternalName ?? null,
-          power: base?.Power ?? s.power ?? null,
-          cooldown: base?.CooldownSeconds ?? s.cooldown ?? null,
-          rangeMin: s.rangeMin ?? null,
-          rangeMax: s.rangeMax ?? null,
-          hasSkillFruit: base?.HasSkillFruit ?? s.hasSkillFruit ?? false,
-          canInherit: base?.CanInherit ?? null,
-        }
-      })
+      .map((s) => buildActiveSkill(s, activeByInternal[s.internalId]))
       .sort((a, b) => (a.level ?? 999) - (b.level ?? 999))
 
     const partner = pd.partnerSkill
@@ -240,24 +258,82 @@ function main() {
     }
   })
 
-  // ---- breeding.json : triples [p1Id, p2Id, childId] (id = InternalIndex) ----
+  // ---- Pals ajoutés par un patch du jeu (absents de PalCalc) ----
+  for (const e of patches.extraPals) {
+    if (internalToId[e.internal] != null) { applied.skipped.push(`Pal ${e.internal} (déjà dans PalCalc)`); continue }
+    const pd = paldb[e.internal] || {}
+    const pdSkills = new Map((pd.activeSkills || []).filter((s) => s.internalId).map((s) => [s.internalId, s]))
+    const src = e.pal?.activeSkills || [...pdSkills.values()].map((s) => ({ level: s.level, key: s.internalId }))
+    const activeSkills = src
+      .map((o) => {
+        const s = pdSkills.get(o.key) || { internalId: o.key, level: o.level }
+        return buildActiveSkill(s, activeByInternal[o.key], o)
+      })
+      .sort((a, b) => (a.level ?? 999) - (b.level ?? 999))
+    for (const s of activeSkills) {
+      if (!activeByInternal[s.key] && s.name == null) console.warn(`⚠ ${e.internal} : compétence inconnue ${s.key}`)
+    }
+    const { activeSkills: _ignored, ...explicit } = e.pal || {}
+    pals.push({
+      id: e.id,
+      dex: e.dex ?? null,
+      key: e.internal,
+      name: e.name,
+      nameEn: e.nameEn || e.name,
+      ...explicit,
+      activeSkills,
+      guaranteedPassives: e.guaranteedPassives || [],
+      drops: explicit.drops ?? [],
+      description: explicit.description ?? (stripRefs(pd.description) || null),
+      iconUrl: explicit.iconUrl || pd.iconUrl || palIcon(e.internal),
+      unique: !!e.unique,
+      ...(e.obtain ? { obtain: e.obtain } : {}),
+    })
+    internalToId[e.internal] = e.id
+    applied.extraPals++
+  }
+
+  // ---- breeding.json : [p1Id, p2Id, childId] (+ [g1, g2] si genres imposés) ----
+  // g = 0 indifférent, 1 mâle, 2 femelle (ex. Katress ♀ + Wixen ♂ -> Katress Ignis)
   const pairs = []
   for (const b of breeding) {
     const a = internalToId[b.Parent1InternalName]
     const c = internalToId[b.Parent2InternalName]
     const child = internalToId[b.ChildInternalName]
     if (a == null || c == null || child == null) continue
+    const ga = GENDER_CODE[b.Parent1Gender] ?? 0
+    const gc = GENDER_CODE[b.Parent2Gender] ?? 0
+    pairs.push(ga || gc ? [a, c, child, ga, gc] : [a, c, child])
+  }
+
+  // Combos uniques ajoutés par un patch : remplacent le résultat calculé de la paire
+  const pairKey = (x, y) => (x < y ? `${x}|${y}` : `${y}|${x}`)
+  for (const u of patches.uniqueCombos) {
+    const [pa, pb] = u.parents
+    const a = internalToId[pa]
+    const c = internalToId[pb]
+    const child = internalToId[u.child]
+    if (a == null || c == null || child == null) {
+      console.warn(`⚠ Combo inconnu ignoré : ${pa} + ${pb} -> ${u.child}`)
+      continue
+    }
+    const k = pairKey(a, c)
+    const rows = pairs.filter((r) => pairKey(r[0], r[1]) === k)
+    if (rows.length && rows.every((r) => r[2] === child)) { applied.skipped.push(`combo ${pa}+${pb} (déjà dans PalCalc)`); continue }
+    for (let i = pairs.length - 1; i >= 0; i--) if (pairKey(pairs[i][0], pairs[i][1]) === k) pairs.splice(i, 1)
     pairs.push([a, c, child])
+    applied.uniqueCombos++
   }
 
   // ---- meta.json ----
+  const patched = applied.uniqueCombos + applied.extraPals + applied.extraPassives > 0
   const meta = {
-    gameVersion: '1.0',
+    gameVersion: (patched && patches.gameVersion) || '1.0',
     dbVersion: db.Version,
     generatedAt: new Date().toISOString().slice(0, 10),
     palCount: pals.length,
     breedingPairs: pairs.length,
-    sources: ['PalCalc (MIT)', 'paldb.cc'],
+    sources: ['PalCalc (MIT)', 'paldb.cc', ...(patched ? ['PalworldSaveTools (MIT)'] : [])],
   }
 
   // ---- Écriture ----
@@ -284,6 +360,10 @@ function main() {
   console.log(`   - sans élément       : ${missing.element.length}${missing.element.length ? ' -> ' + missing.element.slice(0, 12).join(', ') : ''}`)
   console.log(`   - sans partner skill : ${missing.partner.length}${missing.partner.length ? ' -> ' + missing.partner.slice(0, 12).join(', ') : ''}`)
   console.log(`   - sans capture rate  : ${missing.capture.length}`)
+  if (patches.gameVersion) {
+    console.log(`\n   Correctifs v${patches.gameVersion} : ${applied.uniqueCombos} combo(s) unique(s), ${applied.extraPals} Pal(s), ${applied.extraPassives} passif(s)`)
+    for (const s of applied.skipped) console.log(`   - ignoré : ${s}`)
+  }
 }
 
 main()
