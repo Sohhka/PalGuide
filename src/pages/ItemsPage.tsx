@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Search, Package, ArrowRight, Gift, ScrollText, Loader2, Coins } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Search, Package, ArrowRight, Gift, ScrollText, Loader2, Coins, Compass } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { PalIcon } from '../components/PalIcon'
 import { PalTypeBadges } from '../components/badges'
 import { PalDetailModal } from '../components/PalDetailModal'
 import { buildFullItemIndex, itemMatches, type ItemEntry } from '../lib/items'
 import { loadItemsCatalog } from '../data'
+import { expeditionSourcesOf, formatMinutes, lootQty } from '../lib/expeditions'
+import { difficultyLabel } from '../lib/towerBosses'
 import type { Pal } from '../lib/types'
 
 const RARITY_LABEL = ['Commun', 'Inhabituel', 'Rare', 'Épique', 'Légendaire']
@@ -25,15 +28,17 @@ export function ItemsPage() {
   const [cat, setCat] = useState('')
   const [selectedKey, setSelectedKey] = useState<string>('')
   const [modalPal, setModalPal] = useState<Pal | null>(null)
+  const [params] = useSearchParams()
+  const wanted = params.get('objet')
 
   useEffect(() => {
     loadItemsCatalog().then((catalog) => {
       const idx = buildFullItemIndex(catalog)
       setItems(idx)
-      setSelectedKey(idx[0]?.key ?? '')
+      setSelectedKey(wanted && idx.some((e) => e.key === wanted) ? wanted : idx[0]?.key ?? '')
       setLoading(false)
     })
-  }, [])
+  }, [wanted])
 
   const cats = useMemo(() => {
     const s = new Set<string>()
@@ -164,7 +169,44 @@ function ItemDetail({ entry, onPal }: { entry: ItemEntry; onPal: (pal: Pal) => v
 
       <SourceTable title="Lâché par (Pals)" sources={base} onPal={onPal} />
       {tiered.length > 0 && <SourceTable title="Drops de boss / haut niveau" sources={tiered} onPal={onPal} showGate />}
+      <ExpeditionSources itemId={entry.key} />
     </div>
+  )
+}
+
+/** Destinations d'expédition qui rapportent l'objet. */
+function ExpeditionSources({ itemId }: { itemId: string }) {
+  const rows = expeditionSourcesOf(itemId)
+  if (rows.length === 0) return null
+  return (
+    <section className="card p-4">
+      <h3 className="hud-h mb-3 flex items-center gap-2 text-sm"><Compass size={14} /> Rapporté d'expédition</h3>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[420px]">
+          <thead>
+            <tr className="text-left text-xs uppercase tracking-wider text-[var(--color-faint)]">
+              <th className="pb-2 font-semibold">Destination</th>
+              <th className="pb-2 font-semibold">Durée</th>
+              <th className="pb-2 font-semibold">Quantité</th>
+              <th className="pb-2 text-right font-semibold">Chance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ dest, loot }) => (
+              <tr key={dest.id} className="border-t border-[var(--color-border-soft)]">
+                <td className="py-1.5">
+                  <Link to="/expeditions" className="text-sm font-semibold hover:text-[var(--color-brand)]">{dest.name}</Link>
+                  {dest.difficulty === 'Hard' && <span className="ml-2 chip bg-[var(--color-surface-2)] text-[10px] text-[var(--color-warn)]">{difficultyLabel('Hard')}</span>}
+                </td>
+                <td className="py-1.5 text-sm text-[var(--color-muted)]">{formatMinutes(dest.minutes)}</td>
+                <td className="py-1.5 text-sm text-[var(--color-muted)]">{lootQty(loot)}{loot.rolls ? ` ×${loot.rolls}` : ''}</td>
+                <td className="py-1.5 text-right text-sm font-bold">{Math.round(loot.pct * 10) / 10} %</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   )
 }
 

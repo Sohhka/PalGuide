@@ -24,7 +24,9 @@
     "build-items-catalog": "node scripts/build-items-catalog.mjs",
     "build-item-descriptions": "node scripts/build-item-descriptions.mjs",
     "build-game-catalogs": "node scripts/build-game-catalogs.mjs",
-    "build-tower-bosses": "node scripts/build-tower-bosses.mjs"
+    "build-tower-bosses": "node scripts/build-tower-bosses.mjs",
+    "build-encyclopedia": "node scripts/build-encyclopedia.mjs",
+    "build-expeditions": "node scripts/build-expeditions.mjs"
   },
   "dependencies": {
     "fuse.js": "^7.0.0",

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { MapPin, Home, Castle, X, Loader2 } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { MapPin, Home, Castle, Crown, X, Loader2, ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { PageHeader } from '../components/PageHeader'
 import { PanZoom } from '../components/PanZoom'
@@ -7,38 +8,44 @@ import { PalPickerButton } from '../components/PalPicker'
 import { useStore } from '../store/useStore'
 import { basesFromImport, fastTravelUnlocked } from '../lib/savedata'
 import { loadSpawns } from '../data'
+import type { MapId } from '../data'
 import type { Pal } from '../lib/types'
 import mapData from '../data/map.json'
 
 interface FastTravel { guid: string; id: string; name: string; fx: number; fy: number }
-interface Tower { guid: string; name: string; fx: number; fy: number }
+interface Boss { n: string; lv?: number; fx: number; fy: number }
 interface PoiMeta { id: string; label: string; icon: string | null }
 interface Poi { fx: number; fy: number; n?: string; lv?: number; time?: string }
-const MAP = mapData as unknown as {
+interface Bounds { minX: number; maxX: number; minY: number; maxY: number }
+interface GameMap {
+  id: MapId
+  label: string
   image: string
+  bounds: Bounds
   fastTravel: FastTravel[]
-  towers: Tower[]
-  poiMeta: PoiMeta[]
+  towers: Boss[]
   poi: Record<string, Poi[]>
 }
+const DATA = mapData as unknown as { poiMeta: PoiMeta[]; maps: GameMap[] }
+const MAPS = DATA.maps
+const OTHER: Record<MapId, MapId> = { palpagos: 'tree', tree: 'palpagos' }
+// Paramètre d'URL lisible : #/carte?carte=arbre
+const PARAM: Record<MapId, string> = { palpagos: 'palpagos', tree: 'arbre' }
 
 const BASE_W = 1400
+// Onglets angulaires, comme la barre de navigation
+const TAB_CLIP = 'polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%)'
 
 // Couleur de repli pour les catégories sans icône officielle.
 const POI_COLOR: Record<string, string> = { fishing: '#3aa6e0', ore: '#cf9a54' }
 // Calques actifs par défaut (les légers ; les gros restent à activer à la demande).
 const DEFAULT_ON = new Set(['fasttravel', 'towers', 'bases', 'effigy', 'dungeon', 'alpha'])
 
-// coords save -> fraction d'image (voyage rapide / bases, constantes « new »)
-const TRANSL_X = 375247
-const TRANSL_Y = -18
-const SCALE = 725
-function savToFraction(x: number, y: number) {
-  const mx = (y - TRANSL_Y) / SCALE
-  const my = (x + TRANSL_X) / SCALE
-  return { fx: (mx + 1000) / 2000, fy: (1000 - my) / 2000 }
+/** Coordonnées monde (save) -> fraction de l'image, avec les bornes de la carte. */
+function toFraction(b: Bounds, x: number, y: number) {
+  return { fx: (y - b.minY) / (b.maxY - b.minY), fy: 1 - (x - b.minX) / (b.maxX - b.minX) }
 }
-const onIsland = (fx: number, fy: number) => fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1
+const inside = (p: { fx: number; fy: number }) => p.fx >= 0 && p.fx <= 1 && p.fy >= 0 && p.fy <= 1
 
 function LayerToggle({ active, onClick, color, icon, label }: { active: boolean; onClick: () => void; color: string; icon: ReactNode; label: string }) {
   return (
@@ -114,31 +121,66 @@ function PoiMarker({ e, icon, color }: { e: Poi; icon: string | null; color: str
 
 export function MapPage() {
   const { importedSave, selectedPlayerUid } = useStore()
+  const [params, setParams] = useSearchParams()
+  const mapId: MapId = params.get('carte') === PARAM.tree ? 'tree' : 'palpagos'
+  const map = MAPS.find((m) => m.id === mapId) ?? MAPS[0]
+  const setMap = (id: MapId) => setParams((p) => { const n = new URLSearchParams(p); n.set('carte', PARAM[id]); return n }, { replace: true })
+
   const [active, setActive] = useState<Set<string>>(() => new Set(DEFAULT_ON))
   const toggle = (id: string) => setActive((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
 
   const known = !!importedSave
   const unlockedSet = useMemo(() => fastTravelUnlocked(importedSave, selectedPlayerUid), [importedSave, selectedPlayerUid])
-  const unlockedCount = useMemo(() => (known ? MAP.fastTravel.filter((f) => unlockedSet.has(f.guid)).length : 0), [known, unlockedSet])
-  const bases = useMemo(() => basesFromImport(importedSave).map((b) => savToFraction(b.x, b.y)).filter((p) => onIsland(p.fx, p.fy)), [importedSave])
+  const unlockedOn = (m: GameMap) => m.fastTravel.filter((f) => unlockedSet.has(f.guid)).length
+  const bases = useMemo(() => basesFromImport(importedSave).map((b) => toFraction(map.bounds, b.x, b.y)).filter(inside), [importedSave, map])
 
-  const activePoiCount = useMemo(() => MAP.poiMeta.filter((m) => active.has(m.id)).reduce((n, m) => n + MAP.poi[m.id].length, 0), [active])
+  const poiMeta = DATA.poiMeta.filter((m) => (map.poi[m.id]?.length ?? 0) > 0)
+  const activePoiCount = poiMeta.filter((m) => active.has(m.id)).reduce((n, m) => n + map.poi[m.id].length, 0)
 
-  // Apparition d'un Pal : points rouges à ses lieux de spawn (données chargées à la demande)
+  // Apparition d'un Pal : points rouges à ses lieux de spawn, sur chaque carte (chargés à la demande)
   const [spawnPal, setSpawnPal] = useState<Pal | null>(null)
-  const [spawnPts, setSpawnPts] = useState<[number, number][]>([])
-  const [spawnLoading, setSpawnLoading] = useState(false)
+  const [spawnPts, setSpawnPts] = useState<Record<MapId, [number, number][]> | null>(null)
   useEffect(() => {
-    if (!spawnPal) { setSpawnPts([]); return }
+    if (!spawnPal) { setSpawnPts(null); return }
     let cancel = false
-    setSpawnLoading(true)
-    loadSpawns().then((data) => { if (!cancel) { setSpawnPts(data[spawnPal.key] ?? []); setSpawnLoading(false) } })
+    setSpawnPts(null)
+    Promise.all([loadSpawns('palpagos'), loadSpawns('tree')]).then(([a, b]) => {
+      if (!cancel) setSpawnPts({ palpagos: a[spawnPal.key] ?? [], tree: b[spawnPal.key] ?? [] })
+    })
     return () => { cancel = true }
   }, [spawnPal])
+  const here = spawnPts?.[mapId] ?? []
+  const elsewhere = spawnPts?.[OTHER[mapId]] ?? []
+  const otherMap = MAPS.find((m) => m.id === OTHER[mapId])
 
   return (
     <>
-      <PageHeader eyebrow="Carte" title="Carte interactive" subtitle="Voyage rapide, tours, tes bases, coffres, œufs, effigies, donjons, PNJ, arbres à fruits… Active les calques." />
+      <PageHeader
+        eyebrow="Carte"
+        title="Carte interactive"
+        subtitle="Palpagos et l'Arbre-Monde : voyage rapide, boss, tes bases, coffres, œufs, effigies, donjons, PNJ, arbres à fruits… Active les calques."
+      />
+
+      <div className="mb-3 flex flex-wrap gap-2">
+        {MAPS.map((m) => {
+          const on = m.id === mapId
+          return (
+            <button
+              key={m.id}
+              onClick={() => setMap(m.id)}
+              style={{ clipPath: TAB_CLIP }}
+              className={`flex items-center gap-2 border px-5 py-2 text-sm font-bold transition-colors ${
+                on
+                  ? 'border-[color-mix(in_srgb,var(--color-brand)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-brand)_15%,transparent)] text-[var(--color-brand)]'
+                  : 'border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+              }`}
+            >
+              {m.label}
+              {known && <span className="text-[11px] font-semibold opacity-75">{unlockedOn(m)}/{m.fastTravel.length}</span>}
+            </button>
+          )
+        })}
+      </div>
 
       <div className="card p-3">
         {/* Apparition d'un Pal */}
@@ -147,9 +189,20 @@ export function MapPage() {
           <div className="w-60"><PalPickerButton value={spawnPal} onChange={setSpawnPal} placeholder="Choisir un Pal…" /></div>
           {spawnPal && (
             <span className="chip bg-[color-mix(in_srgb,var(--color-bad)_15%,transparent)] text-[var(--color-bad)]">
-              {spawnLoading ? <Loader2 size={12} className="animate-spin" /> : <span className="h-2 w-2 rounded-full bg-[var(--color-bad)]" />}
-              {spawnLoading ? 'chargement…' : spawnPts.length ? `${spawnPts.length} lieux d'apparition` : 'aucun spawn sauvage (boss/variant ?)'}
+              {!spawnPts ? <Loader2 size={12} className="animate-spin" /> : <span className="h-2 w-2 rounded-full bg-[var(--color-bad)]" />}
+              {!spawnPts
+                ? 'chargement…'
+                : here.length
+                  ? `${here.length} lieux d'apparition ici`
+                  : elsewhere.length
+                    ? 'aucun sur cette carte'
+                    : 'aucun spawn sauvage (boss/variant ?)'}
             </span>
+          )}
+          {spawnPal && elsewhere.length > 0 && otherMap && (
+            <button className="chip border border-[var(--color-border)] text-[var(--color-brand)] hover:bg-[var(--color-surface-2)]" onClick={() => setMap(otherMap.id)}>
+              {elsewhere.length} sur {otherMap.label === "L'Arbre-Monde" ? "l'Arbre-Monde" : otherMap.label} <ArrowRight size={12} />
+            </button>
           )}
           {spawnPal && (
             <button className="rounded p-1 text-[var(--color-faint)] hover:text-[var(--color-bad)]" onClick={() => setSpawnPal(null)} title="Effacer">
@@ -160,36 +213,52 @@ export function MapPage() {
 
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-faint)]">Calques :</span>
-          <LayerToggle active={active.has('fasttravel')} onClick={() => toggle('fasttravel')} color="var(--color-brand)" icon={<MapPin size={13} />} label={known ? `Voyage rapide (${unlockedCount}/${MAP.fastTravel.length})` : `Voyage rapide (${MAP.fastTravel.length})`} />
-          <LayerToggle active={active.has('towers')} onClick={() => toggle('towers')} color="var(--color-bad)" icon={<Castle size={13} />} label={`Tours (${MAP.towers.length})`} />
+          <LayerToggle
+            active={active.has('fasttravel')}
+            onClick={() => toggle('fasttravel')}
+            color="var(--color-brand)"
+            icon={<MapPin size={13} />}
+            label={known ? `Voyage rapide (${unlockedOn(map)}/${map.fastTravel.length})` : `Voyage rapide (${map.fastTravel.length})`}
+          />
+          <LayerToggle
+            active={active.has('towers')}
+            onClick={() => toggle('towers')}
+            color="var(--color-bad)"
+            icon={mapId === 'tree' ? <Crown size={13} /> : <Castle size={13} />}
+            label={`${mapId === 'tree' ? 'Boss' : 'Tours'} (${map.towers.length})`}
+          />
           <LayerToggle active={active.has('bases')} onClick={() => toggle('bases')} color="var(--rar-legendary)" icon={<Home size={13} />} label={`Bases (${bases.length})`} />
-          {MAP.poiMeta.map((m) => (
+          {poiMeta.map((m) => (
             <LayerToggle
               key={m.id}
               active={active.has(m.id)}
               onClick={() => toggle(m.id)}
               color={POI_COLOR[m.id] ?? 'var(--color-accent-2)'}
               icon={m.icon ? <img src={m.icon} width={14} height={14} alt="" /> : <span className="h-2.5 w-2.5 rounded-full" style={{ background: POI_COLOR[m.id] ?? '#888' }} />}
-              label={`${m.label} (${MAP.poi[m.id].length})`}
+              label={`${m.label} (${map.poi[m.id].length})`}
             />
           ))}
           {activePoiCount > 4000 && <span className="text-[10px] text-[var(--color-warn)]">Beaucoup de marqueurs actifs — le zoom peut ralentir.</span>}
         </div>
 
-        <PanZoom height="74vh">
+        <PanZoom key={mapId} height="74vh">
           <div className="relative select-none" style={{ width: BASE_W }}>
-            <img src={MAP.image} alt="Carte de Palworld" draggable={false} style={{ width: BASE_W, height: 'auto', display: 'block' }} />
+            <img src={map.image} alt={`Carte : ${map.label}`} draggable={false} style={{ width: BASE_W, height: 'auto', display: 'block' }} />
             {/* POI (calques paldb) */}
-            {MAP.poiMeta.filter((m) => active.has(m.id)).map((m) =>
-              MAP.poi[m.id].map((e, i) => <PoiMarker key={`${m.id}${i}`} e={e} icon={m.icon} color={POI_COLOR[m.id] ?? '#aaa'} />),
+            {poiMeta.filter((m) => active.has(m.id)).map((m) =>
+              map.poi[m.id].map((e, i) => <PoiMarker key={`${m.id}${i}`} e={e} icon={m.icon} color={POI_COLOR[m.id] ?? '#aaa'} />),
             )}
             {/* Voyage rapide (état save) */}
-            {active.has('fasttravel') && MAP.fastTravel.map((f) => <FTMarker key={f.guid} f={f} known={known} unlocked={unlockedSet.has(f.guid)} />)}
-            {/* Tours */}
-            {active.has('towers') && MAP.towers.map((t) => (
-              <IconOnMap key={t.guid} fx={t.fx} fy={t.fy} size={20}>
-                <div className="grid place-items-center rounded-sm border border-white/90 text-white shadow-[0_0_5px_rgba(0,0,0,0.9)]" style={{ width: 20, height: 20, background: 'var(--color-bad)' }} title={t.name.replace(' Entrance', '')}>
-                  <Castle size={12} />
+            {active.has('fasttravel') && map.fastTravel.map((f) => <FTMarker key={f.guid} f={f} known={known} unlocked={unlockedSet.has(f.guid)} />)}
+            {/* Tours de boss / boss de l'Arbre-Monde */}
+            {active.has('towers') && map.towers.map((t, i) => (
+              <IconOnMap key={i} fx={t.fx} fy={t.fy} size={20}>
+                <div
+                  className="grid place-items-center rounded-sm border border-white/90 text-white shadow-[0_0_5px_rgba(0,0,0,0.9)]"
+                  style={{ width: 20, height: 20, background: 'var(--color-bad)' }}
+                  title={`${t.n}${t.lv ? ` · Nv ${t.lv}` : ''}`}
+                >
+                  {mapId === 'tree' ? <Crown size={12} /> : <Castle size={12} />}
                 </div>
               </IconOnMap>
             ))}
@@ -202,7 +271,7 @@ export function MapPage() {
               </IconOnMap>
             ))}
             {/* Apparition d'un Pal : points rouges (au-dessus de tout) */}
-            {spawnPts.map(([fx, fy], i) => (
+            {here.map(([fx, fy], i) => (
               <div key={`sp${i}`} className="pointer-events-none absolute z-20" style={{ left: `${fx * 100}%`, top: `${fy * 100}%`, transform: 'translate(-50%, -50%)' }}>
                 <div style={{ transform: 'scale(calc(1 / var(--pz-scale, 1)))' }}>
                   <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#ff3b3b', border: '1px solid rgba(255,255,255,0.85)', boxShadow: '0 0 3px rgba(255,0,0,0.9)' }} />
@@ -215,7 +284,7 @@ export function MapPage() {
         <p className="mt-2 text-[11px] text-[var(--color-faint)]">
           Molette : zoom · Glisser : déplacer · Survole un marqueur pour son nom.{' '}
           {known ? 'Voyage rapide : icône pleine = débloqué, grisée = verrouillé.' : 'Importe ta partie (« Ma partie ») pour tes points débloqués et tes bases.'}{' '}
-          Données : PalworldSaveTools (MIT) · POI &amp; emplacements : paldb.cc.
+          Fonds de carte et voyage rapide : PalworldSaveTools (MIT) · points d'intérêt et apparitions : paldb.cc.
         </p>
       </div>
     </>

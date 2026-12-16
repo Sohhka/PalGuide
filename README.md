@@ -18,7 +18,11 @@ Paldex complet · Calculateur de reproduction (chemins complets) · Taux de capt
 - 🥚 **Breeding** — calcul direct (Parent 1 + Parent 2 = enfant), **toutes les recettes** d'un Pal, **path finder** et **arbre de reproduction** en pyramide avec **génération automatique du chemin** depuis tes Pals et **planificateur de talents** : choisis les passifs visés et repère, parmi tes Pals importés, ceux qui les portent (leurs talents s'affichent dans l'arbre). **Probabilités par œuf** : chances d'obtenir les passifs voulus (gâteau spécial compris), de garder les meilleurs IVs des parents et genre de l'enfant, avec le nombre d'œufs à prévoir — parents saisis à la main ou choisis dans ta save.
 - 👑 **Boss de tour** (Palworld 1.1) — les 8 boss recrutables : **duos** (stats, travail, partner skill, compétences), **passifs exclusifs**, recrue humaine, **combinaison d'œuf** spéciale, tenue, et fin de jeu en difficulté **Extrême** (Panthalus, Zenara & Astralym). Avec une save importée : **victoires par difficulté**, **missions de recrutement** (terminées / en cours) et **boss recrutés**.
 - 🎯 **Capture** — estimation du taux de capture par sphère selon le niveau, les PV, la puissance de capture et le bonus dans le dos.
-- 🎒 **Objets** — recherche un objet pour voir **tous les Pals qui le lâchent**, avec la quantité et le taux de drop. Inclut les **plans (schematics) d'armes et d'armures** — de rareté rare à **légendaire** — avec le **boss/Pal qui les lâche** et s'ils sont aussi **trouvables en coffre**.
+- 🎒 **Objets** — recherche un objet pour voir **tous les Pals qui le lâchent**, avec la quantité et le taux de drop, et les **expéditions qui le rapportent**. Inclut les **plans (schematics) d'armes et d'armures** — de rareté rare à **légendaire** — avec le **boss/Pal qui les lâche** et s'ils sont aussi **trouvables en coffre**.
+- 📚 **Encyclopédie** — trois onglets en français :
+  - **Compétences actives** : puissance, recharge, portée, altération, description, fruit de compétence, transmission par reproduction, et les **Pals qui l'apprennent** (avec le niveau) ;
+  - **Passifs** des Pals : rang, effet, effet au travail, origine (aléatoire, inné, boss de tour, Arbre-Monde, mutation) et Pals qui l'ont d'office ;
+  - **Technologies** (603) classées par niveau comme dans le jeu : coût en points (standard ou antiques), boss requis, recettes et matériaux. Avec ta save : **tes technologies débloquées** et tes points restants.
 - ⚔️ **Équipement** — base des **armes, armures, planeurs et accessoires** avec leurs **stats par rareté** (Commun → Légendaire) et leurs **matériaux de fabrication**.
 - 🎮 **Ma partie** — importe la **sauvegarde de ta partie** Palworld pour récupérer tes Pals (équipe, boîte, base) avec leurs **niveaux, IVs, passifs et étoiles de condensation**, et ta **progression** (Paldex, captures, effigies, notes, alphas, donjons, boss de tour…). Alimente aussi le path finder et le générateur d'équipe. *(Import : app de bureau, nécessite Python — voir plus bas.)*
 - ✏️ **Éditeur de sauvegarde** — modifie ta partie depuis « Ma partie » :
@@ -31,7 +35,9 @@ Paldex complet · Calculateur de reproduction (chemins complets) · Taux de capt
 
   Une **sauvegarde de secours horodatée** est créée avant chaque écriture, et chaque modification est **revérifiée par relecture**. Compatible solo et **multijoueur / serveur dédié**.
 - 👥 **Team Builder** — équipe de 5, partner skills, **détection des cumuls** (stacking), synergies, couverture élémentaire et aptitudes de travail cumulées. **Générateur d'équipe par description** : écris ce que tu veux (« team endgame qui augmente mes dégâts », « des mineurs pour ma base », « team feu avec Jetragon »…) et PalGuide compose une équipe optimisée — objectif détecté, cumuls respectés, **étoiles de condensation** prises en compte, et **Pals imposés** si tu en nommes. Sauvegarde plusieurs **builds** (presets) que tu peux recharger et modifier.
-- 🗺️ **Carte interactive** — carte du monde zoomable/déplaçable avec de nombreux **calques activables** : voyage rapide (colorés **débloqués/verrouillés** selon ta partie), tours de boss, tes bases, **coffres, œufs, effigies, donjons, PNJ, marchands, arbres à fruits, spots de pêche, minerais**… Choisis un Pal pour voir ses **lieux d'apparition** (points rouges). Marqueurs à taille constante, survol pour le détail.
+- 🏗️ **Groupes de base** — prépare les groupes de Pals à enregistrer dans la Palbox (« changement groupé » de la 1.1) : choisis un objectif (**ressources, fabrication, ferme & ranch, polyvalent** ou personnalisé) et PalGuide compose le meilleur groupe **parmi tes Pals** — niveaux d'aptitude, **passifs de travail** (Appliqué, Chanceux, Négligent…), travail de nuit, faim et santé mentale, duos de boss et recrues humaines compris. Couverture par aptitude, meilleurs remplaçants et liste à copier. Sans save : espèces recommandées.
+- 🧭 **Expéditions** — les **19 destinations** du Poste d'expédition, dont le **Laboratoire interdit** (1.1) : boss à vaincre, durée, force recommandée, élément requis et **butin complet**. Avec ta save : **destinations débloquées** et **force de tes Pals** estimée (niveau, IVs, condensation, âmes, Confiance), avec l'équipe de 100 Pals proposée, le rapport à la force demandée et le butin attendu.
+- 🗺️ **Carte interactive** — **Palpagos et l'Arbre-Monde**, zoomables/déplaçables, avec de nombreux **calques activables** : voyage rapide (colorés **débloqués/verrouillés** selon ta partie, noms en français), tours et boss, tes bases, **coffres, œufs, effigies, donjons, PNJ, marchands, arbres à fruits, pêches de l'amitié, eau sacrée, spots de pêche, minerais**… Choisis un Pal pour voir ses **lieux d'apparition** (points rouges) sur chaque carte. Marqueurs à taille constante, survol pour le détail.
 - 📝 **Notes & projets** — carnet local pour planifier tes objectifs.
 
 Interface inspirée des menus du jeu, **100 % en français**, **hors-ligne** (données et images embarquées).
@@ -150,10 +156,16 @@ npm run build-data       # fusionne PalCalc + paldb           -> src/data/*.json
 npm run download-assets  # rapatrie les images en local       -> public/img/
 
 # 3) Catalogues de l'éditeur (après mise à jour de data/_sources/PalworldSaveTools)
-npm run build-game-catalogs      # technologies + compétences   -> scripts/tech_list.json, src/data/skills-catalog.json
+npm run build-game-catalogs      # technologies, compétences, effets des passifs -> scripts/tech_list.json, src/data/skills-catalog.json, src/data/passive-work.json
 npm run build-items-catalog      # objets + icônes              -> src/data/items-catalog.json
 npm run build-item-descriptions  # descriptions, prix, recettes (à lancer APRÈS build-items-catalog)
 npm run build-tower-bosses       # guide des boss de tour + icônes -> src/data/tower-bosses.json, public/img/bosses/
+npm run build-encyclopedia       # compétences, passifs, technologies (noms FR paldb) -> src/data/encyclopedia.json, public/img/tech/
+npm run build-expeditions        # destinations d'expédition (APRÈS build-encyclopedia) -> src/data/expeditions.json
+
+# 4) Carte (Palpagos + Arbre-Monde), puis apparitions des Pals
+npm run build-map-data           # fonds de carte, voyage rapide, points d'intérêt -> src/data/map.json, public/img/{worldmap,treemap}.webp
+npm run build-spawns             # lieux d'apparition (cache)   -> src/data/spawns.json, src/data/spawns-tree.json
 ```
 
 Options : `node scripts/scrape-paldb.mjs --parse` (re-parse le cache sans re-télécharger), `--force` (re-télécharge tout).
@@ -165,7 +177,9 @@ Electron · Vite · React · TypeScript · Tailwind CSS v4 · Zustand · React R
 ## 🤝 Crédits
 
 - Données : **PalCalc** (MIT) et **paldb.cc**. Merci à leurs auteurs.
-- Données de la **carte interactive** : fond de carte, voyage rapide et tours via **[PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools)** (MIT, deafdudecomputers) et **palworld-coord** ; emplacements (coffres, œufs, effigies, donjons, PNJ…), **lieux d'apparition des Pals**, **base d'équipement** (armes/armures/planeurs/accessoires) et **plans lâchés par les boss** via **[paldb.cc](https://paldb.cc)**. Merci à leurs auteurs.
+- Données de la **carte interactive** : fonds de carte (Palpagos et Arbre-Monde) et voyage rapide via **[PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools)** (MIT, deafdudecomputers) ; emplacements (coffres, œufs, effigies, donjons, PNJ…), noms français, bornes des cartes, **lieux d'apparition des Pals**, **base d'équipement** (armes/armures/planeurs/accessoires) et **plans lâchés par les boss** via **[paldb.cc](https://paldb.cc)**. Merci à leurs auteurs.
+- **Groupes de base** : aptitudes des Pals et effets des passifs (vitesse de travail, faim, santé mentale, travail de nuit) d'après les données du jeu de PalworldSaveTools.
+- **Encyclopédie et expéditions** : noms et descriptions français des compétences et technologies, destinations d'expédition et butins via **[paldb.cc](https://paldb.cc)** ; valeurs des compétences, technologies, matériaux, icônes, bonus de recherche et **formules de stats des Pals** via PalworldSaveTools (MIT). Formule de force d'expédition : wiki Palworld et Palpedia ; courbe du butin : Palpedia (estimation non officielle).
 - **Éditeur de sauvegarde** : moteur de lecture/écriture GVAS **`palsav`** de **[PalworldSaveTools](https://github.com/deafdudecomputers/PalworldSaveTools)** (MIT, round-trip 1.0 prouvé), catalogues d'items/technologies/compétences et table d'XP de PalworldSaveTools, noms d'items en français via **[paldb.cc](https://paldb.cc)**. Merci à leurs auteurs.
 - Application développée avec l'aide de **Claude** (Anthropic).
 - Projet **non affilié** à Pocketpair. « Palworld » et les noms/images de Pals appartiennent à leurs propriétaires respectifs. Ce projet est fourni à des fins d'information pour la communauté.

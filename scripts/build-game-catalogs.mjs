@@ -1,6 +1,7 @@
 // Régénère les catalogues tirés des données du jeu (PalworldSaveTools, MIT) :
 //   scripts/tech_list.json        toutes les technologies (UnlockAllTech de l'éditeur)
 //   src/data/skills-catalog.json  compétences actives + apprentissage par Pal (éditeur de Pals)
+//   src/data/passive-work.json    effets des passifs utiles à la base (planificateur de groupes)
 //
 // Noms des compétences en français : PalCalc, puis les fiches Pals (paldb.cc),
 // sinon le nom anglais du jeu.
@@ -18,6 +19,7 @@ const PALCALC_DB = join(ROOT, 'data', '_sources', 'palcalc', 'PalCalc.Model', 'd
 const PALS_JSON = join(ROOT, 'src', 'data', 'pals.json')
 const TECH_OUT = join(ROOT, 'scripts', 'tech_list.json')
 const SKILLS_OUT = join(ROOT, 'src', 'data', 'skills-catalog.json')
+const PASSIVE_WORK_OUT = join(ROOT, 'src', 'data', 'passive-work.json')
 
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf-8'))
 const isText = (s) => !!s && s !== '-' && s !== 'None' && !/(^en |_Text$)/.test(s)
@@ -71,5 +73,49 @@ function buildSkillsCatalog() {
   console.log(`✔ skills-catalog.json : ${skills.length} compétences (${fr} en français), ${Object.keys(learn).length} learnsets`)
 }
 
+// Aptitude du jeu (suffixe de WorkSuitabilityAddRank_X) -> clé de travail PalGuide
+const WORK_OF_SUITABILITY = {
+  Collection: 'Gathering',
+  Cool: 'Cooling',
+  Deforest: 'Lumbering',
+  EmitFlame: 'Kindling',
+  GenerateElectricity: 'GenerateElectricity',
+  Handcraft: 'Handiwork',
+  Mining: 'Mining',
+  MonsterFarm: 'Farming',
+  ProductMedicine: 'MedicineProduction',
+  Seeding: 'Planting',
+  Transport: 'Transporting',
+  Watering: 'Watering',
+}
+
+/** Effets des passifs utiles à la base, sur le Pal lui-même uniquement (cible ToSelf) :
+ *  vitesse de travail, satiété, santé mentale, travail de nuit, rang d'aptitude. */
+function buildPassiveWork() {
+  const out = {}
+  for (const p of readJson(join(PST, 'skills.json')).passives) {
+    const e = {}
+    for (const i of [1, 2, 3, 4]) {
+      const type = String(p[`efftype${i}`] || '').replace('EPalPassiveSkillEffectType::', '')
+      const target = String(p[`target_type${i}`] || '').replace('EPalPassiveSkillEffectTargetType::', '')
+      const v = Number(p[`effect${i}`]) || 0
+      if (!type || type === 'no' || target !== 'ToSelf') continue
+      if (type === 'CraftSpeed') e.speed = (e.speed || 0) + v
+      else if (type === 'FullStomatch_Decrease') e.food = (e.food || 0) + v
+      else if (type === 'Sanity_Decrease') e.sanity = (e.sanity || 0) + v
+      else if (type === 'Nocturnal') e.nocturnal = true
+      else if (type === 'NightOwl') e.dayNap = true
+      else if (type.startsWith('WorkSuitabilityAddRank_')) {
+        const work = WORK_OF_SUITABILITY[type.slice('WorkSuitabilityAddRank_'.length)]
+        if (work && v) (e.rank ||= {})[work] = ((e.rank || {})[work] || 0) + v
+      }
+    }
+    if (Object.keys(e).length) out[p.asset] = e
+  }
+  writeFileSync(PASSIVE_WORK_OUT, JSON.stringify(out))
+  console.log(`✔ passive-work.json : ${Object.keys(out).length} passifs avec un effet utile à la base`)
+}
+
 buildTechList()
 buildSkillsCatalog()
+buildPassiveWork()

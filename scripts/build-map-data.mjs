@@ -1,163 +1,199 @@
-// Génère les données de la carte interactive (positions normalisées 0..1).
-// Sources : PalworldSaveTools (MIT, deafdudecomputers) — voir crédits README.
-//   - fast_travel_points.json : { GUID: {x,y,z, id, localized_name} } en coords save
-//   - boss_mapping.json        : drapeaux de boss -> id de zone
-//   - T_WorldMap.webp          : fond de carte (île principale Palpagos)
-// Transformation (lib palworld-coord, constantes « new » de la carte 1.0+ complète) :
-//   mapX = round((y + 18)/725) ; mapY = round((x + 375247)/725)   (X/Y inversés)
-//   fx = (mapX + 1000)/2000 ; fy = (1000 - mapY)/2000  (carte monde = [-1000,1000])
-// (les anciennes constantes 123888/158000/459 étaient calibrées pour l'ancienne
-//  carte Palpagos seule et décalaient tout sur la carte monde actuelle.)
+// Génère les données de la carte interactive pour les deux cartes du jeu :
+//   - Palpagos (carte du monde)          -> public/img/worldmap.webp
+//   - l'Arbre-Monde (zone de fin de jeu)  -> public/img/treemap.webp
+// Sources (voir crédits README) :
+//   - PalworldSaveTools (MIT, deafdudecomputers) : fonds de carte T_WorldMap / T_TreeMap et
+//     fast_travel_points.json (GUID des points de voyage rapide = clés de la save, coords monde)
+//   - paldb.cc : points d'intérêt, noms français et bornes de chaque carte
+//     (js/map_data_fr.js et js/treemap_data_fr.js)
+// Les fichiers de paldb sont une suite de `var nom = <JSON>;` : ils sont LUS comme des données
+// (scripts/lib/js-data.mjs), jamais exécutés.
+//
+// Coordonnées monde (X, Y) -> fraction de l'image, avec les bornes de la carte (config paldb,
+// identiques à la texture du jeu, 8192 px) :
+//   fx = (Y - minY) / (maxY - minY) ; fy = 1 - (X - minX) / (maxX - minX)
+// Les coordonnées de la save (bases, voyage rapide) sont dans le même repère.
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createContext, runInContext } from 'node:vm'
+import { parseJsDataAssignments } from './lib/js-data.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const RAW = 'https://raw.githubusercontent.com/deafdudecomputers/PalworldSaveTools/main'
+const PST_RAW = 'https://raw.githubusercontent.com/deafdudecomputers/PalworldSaveTools/main'
+const PALDB = 'https://paldb.cc'
 
-// ------------------------------------------------------------------ //
-//  POI depuis paldb.cc (map_data_fr.js) — voir crédits README        //
-//  Catégories utilisateur -> types paldb + icône officielle.         //
-// ------------------------------------------------------------------ //
-const PALDB_MAP_DATA = 'https://paldb.cc/js/map_data_fr.js'
-
-const POI_CATEGORIES = [
-  { id: 'effigy', label: 'Effigies', icon: 'lifmunk_effigy.png', types: ['Lifmunk Effigy'] },
-  { id: 'chest', label: 'Coffres', icon: 'chest-loc.png', types: ['Treasure', 'Treasure Element', 'Treasure Map', 'Oilrig Treasure', 'Oilrig Treasure Goal'] },
-  { id: 'egg', label: 'Œufs', icon: 'egg-loc.png', types: ['Grass Egg', 'Volcano Egg', 'Frozen Egg', 'Desert Egg', 'Feybreak Egg', 'Sakura Egg'] },
-  { id: 'dungeon', label: 'Donjons', icon: 'T_icon_compass_dungeon.png', types: ['Dungeon', 'Cave Entrance'] },
-  { id: 'alpha', label: 'Pals Alpha', icon: 'T_prt_reticle_pal_icon.png', types: ['Alpha Pal'] },
-  { id: 'npc', label: 'PNJ', icon: 'npc-loc.png', types: ['NPC', 'City', 'Arrogant Pal Critic'] },
-  { id: 'merchant', label: 'Marchands', icon: 'merch-loc.png', types: ['Wandering Merchant', 'Black Marketeer'] },
-  { id: 'fruit', label: 'Arbres à fruits', icon: 'fruit-loc.png', types: ['Fruit Tree'] },
-  { id: 'note', label: 'Journaux', icon: 'note-loc.png', types: ['Journals'] },
-  { id: 'fishing', label: 'Pêche', icon: null, types: ['Fishing Spot'] },
-  { id: 'ore', label: 'Minerais', icon: null, types: ['Ore', 'Coal', 'Sulfur', 'Pure Quartz', 'Hexolite Quartz', 'Chromite', 'Crude Oil', 'Nightstar Sand', 'Coal Cluster', 'Ore Cluster', 'Pure Quartz Cluster', 'Sulfur Cluster'] },
+const MAPS = [
+  { id: 'palpagos', label: 'Palpagos', data: 'js/map_data_fr.js', page: 'fr/Palpagos_Islands', image: 'T_WorldMap.webp', out: 'worldmap.webp' },
+  { id: 'tree', label: "L'Arbre-Monde", data: 'js/treemap_data_fr.js', page: 'fr/The_World_Tree', image: 'T_TreeMap.webp', out: 'treemap.webp' },
 ]
 
-/** Récupère les POI de paldb.cc, applique leur transformation exacte ipos -> fraction d'image. */
-async function fetchPaldbPoi() {
-  const r = await fetch(PALDB_MAP_DATA, { headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://paldb.cc/fr/Palpagos_Islands' } })
-  if (!r.ok) throw new Error(`paldb map_data -> ${r.status}`)
-  const ctx = {}
-  createContext(ctx)
-  runInContext(await r.text(), ctx)
-  const all = [...(ctx.extrasIngame || []), ...(ctx.extras || []), ...(ctx.fixedDungeon || [])].filter((m) => m && m.ipos)
-  // Transformation exacte de paldb (config + perPixel=459)
-  const c = ctx.config
-  const perPixel = 459
-  const tXp = (c.landScapeRealPositionMax.X - c.landScapeRealPositionMin.X) / perPixel
-  const tYp = (c.landScapeRealPositionMax.Y - c.landScapeRealPositionMin.Y) / perPixel
-  const igXs = 1000 + (-582888 - c.landScapeRealPositionMin.X) / perPixel
-  const igYs = 1000 + (-301000 - c.landScapeRealPositionMin.Y) / perPixel
-  const toFrac = (X, Y) => ({ fx: (X + igYs) / tYp, fy: 1 - (Y + igXs) / tXp })
+// Catégories affichées -> types paldb (une catégorie absente d'une carte n'y est pas proposée).
+const ORE_TYPES = [
+  'Ore', 'Coal', 'Sulfur', 'Pure Quartz', 'Hexolite Quartz', 'Chromite', 'Crude Oil', 'Nightstar Sand', 'Soralite', 'Paloxite',
+  'Coal Cluster', 'Ore Cluster', 'Pure Quartz Cluster', 'Sulfur Cluster', 'Ancient Lava', 'Ancient Bark', 'Ancient Bone',
+]
+const POI_CATEGORIES = [
+  { id: 'effigy', label: 'Effigies', icon: 'img/map-icons/lifmunk_effigy.png', test: (t) => /Effigy$/.test(t) },
+  { id: 'chest', label: 'Coffres', icon: 'img/map-icons/chest-loc.png', types: ['Chest', 'Chest Element', 'Oilrig Chest', 'Oilrig Chest Goal', 'Treasure Map'] },
+  { id: 'egg', label: 'Œufs', icon: 'img/map-icons/egg-loc.png', test: (t) => / Egg$/.test(t) },
+  { id: 'dungeon', label: 'Donjons', icon: 'img/map-icons/T_icon_compass_dungeon.png', types: ['Dungeon', 'Cave Entrance'] },
+  { id: 'alpha', label: 'Pals Alpha', icon: 'img/map-icons/T_prt_reticle_pal_icon.png', types: ['Alpha Pal'] },
+  { id: 'npc', label: 'PNJ', icon: 'img/map-icons/npc-loc.png', types: ['NPC', 'City', 'Arrogant Pal Critic'] },
+  { id: 'merchant', label: 'Marchands', icon: 'img/map-icons/merch-loc.png', types: ['Wandering Merchant', 'Black Marketeer', 'Pal Merchant', 'Medal Merchant'] },
+  { id: 'fruit', label: 'Arbres à fruits', icon: 'img/map-icons/fruit-loc.png', types: ['Fruit Tree'] },
+  { id: 'note', label: 'Journaux', icon: 'img/map-icons/note-loc.png', types: ['Journals'] },
+  { id: 'peach', label: "Pêches de l'amitié", icon: 'img/items/T_itemicon_Consume_AffectionFruit_01.webp', types: ['Kinship Peach'] },
+  { id: 'holywater', label: 'Eau sacrée', icon: 'img/items/T_itemicon_Material_WorldTreeHolyWater.webp', types: ['Teafant Spring'] },
+  { id: 'fishing', label: 'Pêche', icon: null, types: ['Fishing Spot', 'Rare Fishing Spot'] },
+  { id: 'ore', label: 'Minerais', icon: null, types: ORE_TYPES },
+]
 
-  const typeToCat = {}
-  for (const cat of POI_CATEGORIES) for (const t of cat.types) typeToCat[t] = cat.id
+// Noms affichés quand paldb ne donne qu'un code interne ou un libellé anglais.
+const EGG_ZONE = {
+  'Grass Egg': 'Œuf (Prairie)',
+  'Volcano Egg': 'Œuf (Volcan)',
+  'Frozen Egg': 'Œuf (Glace)',
+  'Desert Egg': 'Œuf (Désert)',
+  'Feybreak Egg': 'Œuf (Feybreak)',
+  'Sakura Egg': 'Œuf (Sakurajima)',
+  'Sunreach Egg': 'Œuf (Sunreach)',
+  'World Tree Egg': "Œuf (Arbre-Monde)",
+}
+const FIXED_NAME = {
+  'Rare Fishing Spot': 'Point de pêche rare',
+  'Teafant Spring': "Source d'eau sacrée",
+  'Cave Entrance': 'Entrée de grotte',
+}
+const NAME_FR = { 'Black Marketeer': 'Contrebandier' }
 
-  const poi = {}
-  for (const cat of POI_CATEGORIES) poi[cat.id] = []
-  for (const m of all) {
-    const cat = typeToCat[m.type]
-    if (!cat) continue
-    const { fx, fy } = toFrac(m.ipos.X, m.ipos.Y)
-    if (fx < 0 || fx > 1 || fy < 0 || fy > 1) continue
-    const e = { fx: +fx.toFixed(4), fy: +fy.toFixed(4) }
-    if (m.item) e.n = m.item
-    if (typeof m.lv === 'number') e.lv = m.lv
-    if (m.onlyTime) e.time = m.onlyTime // day / night
-    poi[cat].push(e)
-  }
-  return { poi, meta: POI_CATEGORIES.map((c) => ({ id: c.id, label: c.label, icon: c.icon ? `img/map-icons/${c.icon}` : null })) }
+const strip = (s) => String(s ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
+/** Nom lisible, ou undefined pour un code interne (Forest01, grass_grade_01, WorldTree_Treasure…). */
+function readable(type, item) {
+  if (FIXED_NAME[type]) return FIXED_NAME[type]
+  if (EGG_ZONE[type]) return EGG_ZONE[type]
+  let s = strip(item)
+  if (!s || s === type) return undefined
+  if (/^[A-Za-z0-9_]+$/.test(s) && /[_\d]/.test(s)) return undefined
+  for (const [en, fr] of Object.entries(NAME_FR)) if (s.startsWith(en)) s = s.replace(en, fr)
+  return s
 }
 
-const TRANSL_X = 375247
-const TRANSL_Y = -18
-const SCALE = 725
-const RANGE = 1000 // demi-plage de la carte monde
-
-/** coords save -> fraction d'image {fx, fy} + coords carte in-game {mx, my} */
-function savToFraction(x, y) {
-  const mx = Math.round((y - TRANSL_Y) / SCALE)
-  const my = Math.round((x + TRANSL_X) / SCALE)
-  const fx = (mx + RANGE) / (2 * RANGE)
-  const fy = (RANGE - my) / (2 * RANGE)
-  return { mx, my, fx, fy }
+async function fetchText(url, referer) {
+  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0', ...(referer ? { Referer: referer } : {}) } })
+  if (!r.ok) throw new Error(`${url} -> ${r.status}`)
+  return r.text()
 }
 
-const onMainIsland = (fx, fy) => fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1
-
-async function getJson(path) {
-  const r = await fetch(`${RAW}/${path}`)
-  if (!r.ok) throw new Error(`${path} -> ${r.status}`)
-  return r.json()
-}
-
-async function download(path, dest) {
-  const r = await fetch(`${RAW}/${path}`)
-  if (!r.ok) throw new Error(`${path} -> ${r.status}`)
+async function download(url, dest) {
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(`${url} -> ${r.status}`)
   const buf = Buffer.from(await r.arrayBuffer())
   mkdirSync(dirname(dest), { recursive: true })
   writeFileSync(dest, buf)
   return buf.length
 }
 
-async function main() {
-  // --- Voyage rapide ---
-  const ftRaw = await getJson('resources/game_data/fast_travel_points.json')
+const round4 = (v) => +v.toFixed(4)
+
+function boundsOf(config) {
+  const { landScapeRealPositionMin: mn, landScapeRealPositionMax: mx } = config
+  return { minX: mn.X, maxX: mx.X, minY: mn.Y, maxY: mx.Y }
+}
+function toFrac(b, X, Y) {
+  return { fx: (Y - b.minY) / (b.maxY - b.minY), fy: 1 - (X - b.minX) / (b.maxX - b.minX) }
+}
+const inside = ({ fx, fy }) => fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1
+
+/** Repli pour les rares points sans `pos` (coordonnées de carte `ipos`, Palpagos seulement). */
+function iposToFrac(config, X, Y) {
+  const perPixel = 459
+  const c = config
+  const tXp = (c.landScapeRealPositionMax.X - c.landScapeRealPositionMin.X) / perPixel
+  const tYp = (c.landScapeRealPositionMax.Y - c.landScapeRealPositionMin.Y) / perPixel
+  const igXs = 1000 + (-582888 - c.landScapeRealPositionMin.X) / perPixel
+  const igYs = 1000 + (-301000 - c.landScapeRealPositionMin.Y) / perPixel
+  return { fx: (X + igYs) / tYp, fy: 1 - (Y + igXs) / tXp }
+}
+
+function categoryOf(type) {
+  for (const c of POI_CATEGORIES) if (c.types?.includes(type) || c.test?.(type)) return c.id
+  return null
+}
+
+async function buildMap(def, ftRaw) {
+  const data = parseJsDataAssignments(await fetchText(`${PALDB}/${def.data}`, `${PALDB}/${def.page}`))
+  if (!data.config) throw new Error(`${def.data} : config absente`)
+  const bounds = boundsOf(data.config)
+  const markers = [...(data.extrasIngame || []), ...(data.extras || []), ...(data.fixedDungeon || [])]
+  const posOf = (m) => (m.pos ? toFrac(bounds, m.pos.X, m.pos.Y) : m.ipos && def.id === 'palpagos' ? iposToFrac(data.config, m.ipos.X, m.ipos.Y) : null)
+
+  // --- Points d'intérêt ---
+  const poi = {}
+  for (const c of POI_CATEGORIES) poi[c.id] = []
+  const ignored = {}
+  for (const m of markers) {
+    const cat = categoryOf(m.type)
+    if (!cat) { ignored[m.type] = (ignored[m.type] || 0) + 1; continue }
+    const p = posOf(m)
+    if (!p || !inside(p)) continue
+    const e = { fx: round4(p.fx), fy: round4(p.fy) }
+    const n = readable(m.type, m.item)
+    if (n) e.n = n
+    if (typeof m.lv === 'number') e.lv = m.lv
+    if (m.onlyTime) e.time = m.onlyTime // day / night
+    poi[cat].push(e)
+  }
+
+  // --- Boss (tours de Palpagos, boss de l'Arbre-Monde) ---
+  const towers = markers
+    .filter((m) => m.type === 'Tower' && (m.pos || m.ipos))
+    .map((m) => ({ ...posOf(m), n: strip(m.item), lv: typeof m.lv === 'number' ? m.lv : undefined }))
+    .filter(inside)
+    .map((t) => ({ n: t.n, lv: t.lv, fx: round4(t.fx), fy: round4(t.fy) }))
+
+  // --- Voyage rapide : GUID de PalworldSaveTools + nom français du point paldb le plus proche ---
+  const named = markers.filter((m) => (m.type === 'Fast Travel' || m.type === 'Watchtower') && m.pos)
   const fastTravel = []
-  let ftOff = 0
+  let unnamed = 0
   for (const [guid, p] of Object.entries(ftRaw)) {
-    const { fx, fy } = savToFraction(p.x, p.y)
-    if (!onMainIsland(fx, fy)) { ftOff++; continue }
-    fastTravel.push({
-      guid: guid.toLowerCase(),
-      id: p.id,
-      name: p.localized_name || p.id,
-      fx: +fx.toFixed(5),
-      fy: +fy.toFixed(5),
-    })
+    const f = toFrac(bounds, p.x, p.y)
+    if (!inside(f)) continue
+    let best = null
+    let bestD = Infinity
+    for (const m of named) {
+      const d = Math.hypot(m.pos.X - p.x, m.pos.Y - p.y)
+      if (d < bestD) { bestD = d; best = m }
+    }
+    const fr = best && bestD < 5000 ? strip(best.item) : null
+    if (!fr) unnamed++
+    fastTravel.push({ guid: guid.toLowerCase(), id: p.id, name: fr || p.localized_name || p.id, fx: +f.fx.toFixed(5), fy: +f.fy.toFixed(5) })
   }
 
-  // --- Tours de boss (syndicat) : points « Tower Entrance » (hors watchtowers décoratifs) ---
-  const towers = []
-  for (const [guid, p] of Object.entries(ftRaw)) {
-    const nm = p.localized_name || ''
-    if (!/tower/i.test(nm) || /watchtower/i.test(nm)) continue
-    const { fx, fy } = savToFraction(p.x, p.y)
-    if (!onMainIsland(fx, fy)) continue
-    towers.push({ guid: guid.toLowerCase(), name: nm, fx: +fx.toFixed(5), fy: +fy.toFixed(5) })
-  }
+  const bytes = await download(`${PST_RAW}/resources/assets/maps/${def.image}`, join(ROOT, 'public', 'img', def.out))
+  console.log(`\n${def.label} : image ${(bytes / 1024).toFixed(0)} Ko -> public/img/${def.out}`)
+  console.log(`  voyage rapide ${fastTravel.length} (${unnamed} sans nom français), boss ${towers.length}`)
+  console.log(`  POI : ${POI_CATEGORIES.filter((c) => poi[c.id].length).map((c) => `${c.id}=${poi[c.id].length}`).join(', ')}`)
+  const ign = Object.entries(ignored).sort((a, b) => b[1] - a[1])
+  if (ign.length) console.log(`  types ignorés : ${ign.map(([t, n]) => `${t}=${n}`).join(', ')}`)
+  return { id: def.id, label: def.label, image: `img/${def.out}`, bounds, fastTravel, towers, poi }
+}
 
-  // --- Mapping des boss (flag -> zone) ---
-  const bossMap = await getJson('resources/game_data/boss_mapping.json')
-
-  // --- POI depuis paldb.cc ---
-  const { poi, meta } = await fetchPaldbPoi()
-
-  // --- Fond de carte ---
-  const imgBytes = await download('resources/assets/maps/T_WorldMap.webp', join(ROOT, 'public/img/worldmap.webp'))
+async function main() {
+  const ftRaw = JSON.parse(await fetchText(`${PST_RAW}/resources/game_data/fast_travel_points.json`))
+  const maps = []
+  for (const def of MAPS) maps.push(await buildMap(def, ftRaw))
+  // Points de voyage rapide hors des deux cartes (nouvelle zone non couverte ?)
+  const placed = new Set(maps.flatMap((m) => m.fastTravel.map((f) => f.guid)))
+  const orphans = Object.entries(ftRaw).filter(([g]) => !placed.has(g.toLowerCase()))
+  if (orphans.length) console.warn(`\n⚠ ${orphans.length} point(s) de voyage rapide hors carte : ${orphans.map(([, p]) => p.id).join(', ')}`)
 
   const out = {
-    _source: 'PalworldSaveTools (MIT, deafdudecomputers) + palworld-coord ; POI: paldb.cc',
-    image: 'img/worldmap.webp',
-    fastTravel,
-    towers,
-    bossFlagMap: bossMap.boss_defeat_flag_map ?? {},
-    poiMeta: meta,
-    poi,
+    _source: 'Fonds de carte et voyage rapide : PalworldSaveTools (MIT, deafdudecomputers) ; points d\'intérêt : paldb.cc',
+    poiMeta: POI_CATEGORIES.map((c) => ({ id: c.id, label: c.label, icon: c.icon })),
+    maps,
   }
-  writeFileSync(join(ROOT, 'src/data/map.json'), JSON.stringify(out, null, 0))
-
-  console.log(`Voyage rapide : ${fastTravel.length} sur l'île (${ftOff} hors île / DLC ignorés)`)
-  console.log(`Tours de boss : ${towers.length}`)
-  console.log(`Boss flags : ${Object.keys(out.bossFlagMap).length}`)
-  console.log(`POI paldb : ${meta.map((m) => `${m.id}=${poi[m.id].length}`).join(', ')}`)
-  console.log(`Image : ${(imgBytes / 1024).toFixed(0)} Ko -> public/img/worldmap.webp`)
-  console.log('Écrit : src/data/map.json')
-  // échantillon pour vérif visuelle
-  for (const f of fastTravel.slice(0, 5)) console.log(`  ${f.name}: fx=${f.fx} fy=${f.fy}`)
+  writeFileSync(join(ROOT, 'src', 'data', 'map.json'), JSON.stringify(out))
+  console.log('\nÉcrit : src/data/map.json')
 }
 
 main().catch((e) => { console.error('ERREUR', e); process.exit(1) })

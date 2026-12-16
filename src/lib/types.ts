@@ -165,6 +165,8 @@ export interface SavePlayer {
   statusPoints?: Record<string, number> // clé = nom japonais on-disk -> points alloués
   techPoint?: number | null
   bossTechPoint?: number | null
+  /** technologies débloquées (UnlockedRecipeTechnologyNames) ; absent des imports antérieurs à la v1.2 */
+  techUnlocked?: string[] | null
   palboxId?: string | null // GUID du conteneur boîte à Pals (pour créer des Pals)
   progress?: PlayerProgress | null // absent des imports antérieurs à la v1.1.0
 }

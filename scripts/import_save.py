@@ -175,6 +175,15 @@ def resolve_species(cid):
     return species, species != cid
 
 
+def name_list(sd, field):
+    """Liste de noms (ArrayProperty de NameProperty), ex. UnlockedRecipeTechnologyNames."""
+    try:
+        vals = sd[field]["value"]["values"]
+        return [str(v) for v in vals if isinstance(v, str)]
+    except Exception:
+        return []
+
+
 def unlocked_flags(record_data, field):
     """GUIDs (minuscule, sans tiret) des drapeaux à True dans record_data[field]."""
     out = []
@@ -310,6 +319,7 @@ def extract(level_path, player_paths):
                     "fastTravel": unlocked_flags(rec, "FastTravelPointUnlockFlag"),
                     "techPoint": scalar(sd.get("TechnologyPoint", {})) if "TechnologyPoint" in sd else None,
                     "bossTechPoint": scalar(sd.get("bossTechnologyPoint", {})) if "bossTechnologyPoint" in sd else None,
+                    "techUnlocked": name_list(sd, "UnlockedRecipeTechnologyNames"),
                     "progress": extract_progress(sd, rec),
                 }
         except Exception:
@@ -443,6 +453,7 @@ def extract(level_path, player_paths):
              "statusPoints": pdata.get("statusPoints", {}),
              "techPoint": (players_by_uid.get(uid) or {}).get("techPoint"),
              "bossTechPoint": (players_by_uid.get(uid) or {}).get("bossTechPoint"),
+             "techUnlocked": (players_by_uid.get(uid) or {}).get("techUnlocked"),
              "progress": (players_by_uid.get(uid) or {}).get("progress"),
              "palboxId": (players_by_uid.get(uid) or {}).get("palbox")}
             for uid, pdata in players.items()

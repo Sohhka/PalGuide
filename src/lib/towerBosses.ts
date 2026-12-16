@@ -58,6 +58,15 @@ export const towerBosses = data.bosses as unknown as TowerBoss[]
 export const specialBosses = data.special as unknown as SpecialBoss[]
 
 const BOSS_BY_KEY = new Map(towerBosses.map((b) => [b.key.toLowerCase(), b]))
+
+/** Nom affiché d'un boss à partir de sa clé (ex. GrassBoss -> « Zoe & Grizzbolt », WorldTreeBoss -> « Zenara & Astralym »). */
+export function bossDisplayName(key: string | null | undefined): string {
+  if (!key) return ''
+  const k = key.toLowerCase()
+  const b = towerBosses.find((x) => x.key.toLowerCase() === k)
+  if (b) return b.duo.name
+  return specialBosses.find((x) => x.key.toLowerCase() === k)?.name ?? key
+}
 const BOSS_BY_DUO = new Map(towerBosses.map((b) => [b.duoId.toLowerCase(), b]))
 
 /** Boss de tour dont `characterId` est le duo recrutable (ex. GYM_ElecPanda_Otomo -> Zoe). */

@@ -138,14 +138,93 @@ export function loadSkillsCatalog(): Promise<SkillsCatalog> {
   return skillsCatalogPromise
 }
 
-// ---- Apparitions de Pals (spawns) : chargé à la demande (~1 Mo) ----
-export type SpawnData = Record<string, [number, number][]>
-let spawnPromise: Promise<SpawnData> | null = null
-export function loadSpawns(): Promise<SpawnData> {
-  if (!spawnPromise) {
-    spawnPromise = import('./spawns.json').then((mod) => mod.default as unknown as SpawnData)
+// ---- Encyclopédie (compétences actives, passifs, technologies) : chargée à la demande ----
+export interface EncySkill {
+  id: string
+  name: string
+  nameEn?: string
+  /** élément (clé PalGuide) */
+  el: string
+  pw: number
+  /** recharge (s) */
+  ct: number
+  /** portée [min, max] */
+  rg: [number, number] | null
+  /** altération accumulée : [nom FR, valeur] */
+  st?: [string, number]
+  /** description FR */
+  d?: string
+  /** fruit de compétence : chemin de l'icône (ou 1 sans icône) */
+  fr?: string | 1
+  /** ne se transmet pas par reproduction */
+  ni?: 1
+  /** compétence exclusive de ces Pals (clés PalGuide) */
+  ex?: string[]
+  exText?: string
+  /** Pals qui l'apprennent : [clé, niveau] */
+  by: [string, number][]
+}
+export interface EncyPassive {
+  id: string
+  rank: number
+  /** peut apparaître sur un Pal sauvage / chanceux / de l'Arbre-Monde / muté */
+  wild?: 1
+  lucky?: 1
+  tree?: 1
+  mut?: 1
+  /** héritable par reproduction */
+  inh?: 1
+  /** passif inné de ces espèces */
+  innate?: string[]
+  /** passif exclusif d'un boss de tour (duo ou recrue humaine) */
+  boss?: { key: string; kind: 'duo' | 'human'; name: string; desc: string }
+  /** nom/description quand passives.json ne les a pas */
+  name?: string
+  desc?: string | null
+}
+export interface EncyTech {
+  id: string
+  name: string
+  nameEn?: string
+  icon: string | null
+  /** niveau du joueur requis */
+  lv: number
+  /** points de technologie (antiques si `anc`) */
+  cost: number
+  kind: 's' | 'i'
+  anc?: 1
+  /** boss de tour à vaincre (clé, ex. GrassBoss) */
+  boss?: string
+  /** technologie prérequise (id) */
+  req?: string
+  /** recettes d'objets débloquées (ids du catalogue) */
+  items?: string[]
+  /** constructions débloquées : nom anglais, matériaux [id, qté], charge de travail */
+  st?: { n: string; m: [string, number][]; w?: number }[]
+  /** description FR (objet débloqué) */
+  d?: string
+}
+export interface Encyclopedia {
+  skills: EncySkill[]
+  passives: EncyPassive[]
+  tech: EncyTech[]
+}
+let encyclopediaPromise: Promise<Encyclopedia> | null = null
+export function loadEncyclopedia(): Promise<Encyclopedia> {
+  if (!encyclopediaPromise) {
+    encyclopediaPromise = import('./encyclopedia.json').then((mod) => mod.default as unknown as Encyclopedia)
   }
-  return spawnPromise
+  return encyclopediaPromise
+}
+
+// ---- Apparitions de Pals (spawns) : chargées à la demande, une liste par carte ----
+export type SpawnData = Record<string, [number, number][]>
+export type MapId = 'palpagos' | 'tree'
+const spawnPromises: Partial<Record<MapId, Promise<SpawnData>>> = {}
+export function loadSpawns(map: MapId = 'palpagos'): Promise<SpawnData> {
+  return (spawnPromises[map] ??= (map === 'tree' ? import('./spawns-tree.json') : import('./spawns.json')).then(
+    (mod) => mod.default as unknown as SpawnData,
+  ))
 }
 
 let breedingPromise: Promise<BreedingGraph> | null = null
