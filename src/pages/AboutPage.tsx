@@ -11,8 +11,8 @@ export function AboutPage() {
             <strong className="text-[var(--color-ink)]">PalGuide</strong> est un compagnon non
             officiel pour Palworld {meta.gameVersion} : Paldex complet, calculateur de reproduction avec chemins
             complets et probabilités par œuf, guide des boss de tour, groupes de base, expéditions, encyclopédie
-            des compétences et technologies, carte de Palpagos et de l'Arbre-Monde, taux de capture et team
-            builder — le tout en français.
+            des compétences et technologies, Boîte à Pals globale, carte de Palpagos et de l'Arbre-Monde avec
+            suivi des effigies et des notes, taux de capture et team builder — le tout en français.
           </p>
           <div>
             <div className="mb-1 font-bold text-[var(--color-ink)]">Sources des données</div>
@@ -23,13 +23,13 @@ export function AboutPage() {
               </li>
               <li>
                 <strong>PalworldSaveTools</strong> (MIT) — données extraites du jeu : objets, technologies,
-                compétences, boss de tour, effets des passifs au travail, formules de stats des Pals, fonds de
-                carte et moteur de lecture/écriture des sauvegardes.
+                compétences, boss de tour, effets des passifs au travail, formules de stats des Pals, noms des
+                humains, fonds de carte et moteur de lecture/écriture des sauvegardes.
               </li>
               <li>
                 <strong>paldb.cc</strong> — éléments, drops, partner skills, compétences apprises, taux de
-                capture, noms français des compétences et technologies, expéditions, points d'intérêt de la carte
-                et lieux d'apparition.
+                capture, noms français des compétences et technologies, expéditions, points d'intérêt de la carte,
+                effigies et notes, et lieux d'apparition.
               </li>
             </ul>
           </div>

@@ -330,7 +330,7 @@ export const PRESETS: Preset[] = [
   },
 ]
 
-export const LOCATION_LABEL: Record<PalLocation, string> = { party: 'Équipe', palbox: 'Palbox', base: 'Base' }
+export const LOCATION_LABEL: Record<PalLocation, string> = { party: 'Équipe', palbox: 'Palbox', base: 'Base', global: 'Boîte globale' }
 
 /** Liste texte du groupe (à coller dans des notes pendant l'enregistrement en jeu). */
 export function groupAsText(title: string, plan: GroupPlan, workLabel: (k: WorkKey) => string): string {

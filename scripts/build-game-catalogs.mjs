@@ -2,6 +2,7 @@
 //   scripts/tech_list.json        toutes les technologies (UnlockAllTech de l'éditeur)
 //   src/data/skills-catalog.json  compétences actives + apprentissage par Pal (éditeur de Pals)
 //   src/data/passive-work.json    effets des passifs utiles à la base (planificateur de groupes)
+//   src/data/humans.json          noms (anglais) des humains capturables (Boîte à Pals globale)
 //
 // Noms des compétences en français : PalCalc, puis les fiches Pals (paldb.cc),
 // sinon le nom anglais du jeu.
@@ -20,6 +21,7 @@ const PALS_JSON = join(ROOT, 'src', 'data', 'pals.json')
 const TECH_OUT = join(ROOT, 'scripts', 'tech_list.json')
 const SKILLS_OUT = join(ROOT, 'src', 'data', 'skills-catalog.json')
 const PASSIVE_WORK_OUT = join(ROOT, 'src', 'data', 'passive-work.json')
+const HUMANS_OUT = join(ROOT, 'src', 'data', 'humans.json')
 
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf-8'))
 const isText = (s) => !!s && s !== '-' && s !== 'None' && !/(^en |_Text$)/.test(s)
@@ -116,6 +118,18 @@ function buildPassiveWork() {
   console.log(`✔ passive-work.json : ${Object.keys(out).length} passifs avec un effet utile à la base`)
 }
 
+/** Humains (PNJ) : CharacterID de la save -> nom du jeu (anglais, sans espaces superflus). */
+function buildHumanNames() {
+  const out = {}
+  for (const n of readJson(join(PST, 'characters.json')).npcs) {
+    const name = String(n.name || '').trim()
+    if (n.asset && isText(name)) out[n.asset] = name
+  }
+  writeFileSync(HUMANS_OUT, JSON.stringify(out))
+  console.log(`✔ humans.json : ${Object.keys(out).length} humains`)
+}
+
 buildTechList()
 buildSkillsCatalog()
 buildPassiveWork()
+buildHumanNames()

@@ -9,18 +9,52 @@
 // Les fichiers de paldb sont une suite de `var nom = <JSON>;` : ils sont LUS comme des données
 // (scripts/lib/js-data.mjs), jamais exécutés.
 //
+// Suivi des collectes (carte) :
+//   - effigies : type d'objet du jeu (`t`, ex. Relic_02 = Statue de Pengullet) et identifiant stable (`i`,
+//     coordonnées monde arrondies) pour les coches manuelles ; la save ne donne qu'un compte par type ;
+//   - notes : identifiant de la save (`k`, ex. Day5 = RecordData.NoteObtainForInstanceFlag), lu dans le nom de
+//     l'image de la page paldb de la note (T_Note_Day5_new.webp). Pages en cache (scripts/lib/paldb-page.mjs).
+// Les fonds de carte ne sont retéléchargés qu'avec --images (sinon les fichiers existants sont gardés).
+//
 // Coordonnées monde (X, Y) -> fraction de l'image, avec les bornes de la carte (config paldb,
 // identiques à la texture du jeu, 8192 px) :
 //   fx = (Y - minY) / (maxY - minY) ; fy = 1 - (X - minX) / (maxX - minX)
 // Les coordonnées de la save (bases, voyage rapide) sont dans le même repère.
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync, mkdirSync, readFileSync, existsSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseJsDataAssignments } from './lib/js-data.mjs'
+import { paldbPage } from './lib/paldb-page.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PST_RAW = 'https://raw.githubusercontent.com/deafdudecomputers/PalworldSaveTools/main'
 const PALDB = 'https://paldb.cc'
+const FORCE_IMAGES = process.argv.includes('--images')
+
+// Effigies : type paldb (« Pengullet Effigy ») -> objet du jeu (Relic_02), via le catalogue d'objets.
+const RELIC_OF = new Map(
+  JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'items-catalog.json'), 'utf-8'))
+    .filter((x) => /^Relic(_\d+)?$/.test(x.id))
+    .map((x) => [x.nameEn, x.id]),
+)
+
+/** Identifiant de la note dans la save : image T_Note_<id>(_new).webp de sa page paldb. */
+const noteKeys = new Map()
+async function noteKeyOf(href) {
+  if (!href) return undefined
+  if (noteKeys.has(href)) return noteKeys.get(href)
+  let key
+  try {
+    const html = await paldbPage(href)
+    const m = html.match(/class="HelpGuide[^"]*"[^>]*src="[^"]*\/T_Note_([A-Za-z0-9_-]+?)(?:_new)?\.webp"/)
+    key = m?.[1]
+  } catch (e) {
+    console.warn(`  note ${href} : ${e.message}`)
+  }
+  noteKeys.set(href, key)
+  return key
+}
+const coordId = (pos) => (pos ? `${Math.round(pos.X)}_${Math.round(pos.Y)}` : undefined)
 
 const MAPS = [
   { id: 'palpagos', label: 'Palpagos', data: 'js/map_data_fr.js', page: 'fr/Palpagos_Islands', image: 'T_WorldMap.webp', out: 'worldmap.webp' },
@@ -141,8 +175,25 @@ async function buildMap(def, ftRaw) {
     if (n) e.n = n
     if (typeof m.lv === 'number') e.lv = m.lv
     if (m.onlyTime) e.time = m.onlyTime // day / night
+    if (cat === 'effigy') {
+      const t = RELIC_OF.get(m.type)
+      if (t) e.t = t
+      else console.warn(`  effigie sans objet connu : ${m.type}`)
+      const i = coordId(m.pos)
+      if (i) e.i = i
+    } else if (cat === 'note') {
+      const k = await noteKeyOf(m.href)
+      if (k) e.k = k
+      else {
+        console.warn(`  note sans identifiant de save : ${m.href ?? m.item}`)
+        const i = coordId(m.pos)
+        if (i) e.i = i
+      }
+    }
     poi[cat].push(e)
   }
+  const dupKeys = Object.entries(Object.groupBy(poi.note.filter((n) => n.k), (n) => n.k)).filter(([, v]) => v.length > 1)
+  if (dupKeys.length) console.warn(`  notes au même identifiant : ${dupKeys.map(([k, v]) => `${k}×${v.length}`).join(', ')}`)
 
   // --- Boss (tours de Palpagos, boss de l'Arbre-Monde) ---
   const towers = markers
@@ -169,10 +220,14 @@ async function buildMap(def, ftRaw) {
     fastTravel.push({ guid: guid.toLowerCase(), id: p.id, name: fr || p.localized_name || p.id, fx: +f.fx.toFixed(5), fy: +f.fy.toFixed(5) })
   }
 
-  const bytes = await download(`${PST_RAW}/resources/assets/maps/${def.image}`, join(ROOT, 'public', 'img', def.out))
+  const imgPath = join(ROOT, 'public', 'img', def.out)
+  const bytes = !FORCE_IMAGES && existsSync(imgPath)
+    ? statSync(imgPath).size
+    : await download(`${PST_RAW}/resources/assets/maps/${def.image}`, imgPath)
   console.log(`\n${def.label} : image ${(bytes / 1024).toFixed(0)} Ko -> public/img/${def.out}`)
   console.log(`  voyage rapide ${fastTravel.length} (${unnamed} sans nom français), boss ${towers.length}`)
   console.log(`  POI : ${POI_CATEGORIES.filter((c) => poi[c.id].length).map((c) => `${c.id}=${poi[c.id].length}`).join(', ')}`)
+  console.log(`  notes avec identifiant de save : ${poi.note.filter((n) => n.k).length}/${poi.note.length} · effigies typées : ${poi.effigy.filter((e) => e.t).length}/${poi.effigy.length}`)
   const ign = Object.entries(ignored).sort((a, b) => b[1] - a[1])
   if (ign.length) console.log(`  types ignorés : ${ign.map(([t, n]) => `${t}=${n}`).join(', ')}`)
   return { id: def.id, label: def.label, image: `img/${def.out}`, bounds, fastTravel, towers, poi }

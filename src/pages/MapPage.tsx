@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { MapPin, Home, Castle, Crown, X, Loader2, ArrowRight } from 'lucide-react'
+import { MapPin, Home, Castle, Crown, X, Loader2, ArrowRight, Check, EyeOff, Eraser, Info } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { PageHeader } from '../components/PageHeader'
 import { PanZoom } from '../components/PanZoom'
 import { PalPickerButton } from '../components/PalPicker'
 import { useStore } from '../store/useStore'
-import { basesFromImport, fastTravelUnlocked } from '../lib/savedata'
+import { basesFromImport, fastTravelUnlocked, playerOf } from '../lib/savedata'
+import {
+  RELIC_TYPES, RELIC_BY_ITEM, RELIC_TOTALS, RELIC_TOTAL, RELIC_NAMES, NOTE_TOTAL,
+  checkScope, collectProgress, pointId, relicIcon,
+} from '../lib/collectibles'
+import type { CollectProgress } from '../lib/collectibles'
 import { loadSpawns } from '../data'
 import type { MapId } from '../data'
 import type { Pal } from '../lib/types'
@@ -15,7 +20,7 @@ import mapData from '../data/map.json'
 interface FastTravel { guid: string; id: string; name: string; fx: number; fy: number }
 interface Boss { n: string; lv?: number; fx: number; fy: number }
 interface PoiMeta { id: string; label: string; icon: string | null }
-interface Poi { fx: number; fy: number; n?: string; lv?: number; time?: string }
+interface Poi { fx: number; fy: number; n?: string; lv?: number; time?: string; t?: string; k?: string; i?: string }
 interface Bounds { minX: number; maxX: number; minY: number; maxY: number }
 interface GameMap {
   id: MapId
@@ -119,8 +124,156 @@ function PoiMarker({ e, icon, color }: { e: Poi; icon: string | null; color: str
   )
 }
 
+/** Effigie / note : cliquable pour la cocher ; grisée avec une coche une fois trouvée. */
+function CollectMarker({ e, icon, found, auto, title, onToggle }: {
+  e: Poi
+  icon: string | null
+  found: boolean
+  /** trouvée d'après la save (pas de coche manuelle possible) */
+  auto: boolean
+  title: string
+  onToggle: () => void
+}) {
+  return (
+    <div className="absolute" style={{ left: `${e.fx * 100}%`, top: `${e.fy * 100}%`, transform: 'translate(-50%, -50%)' }}>
+      <button
+        type="button"
+        onClick={auto ? undefined : onToggle}
+        title={title}
+        className={`relative block ${auto ? 'cursor-default' : 'cursor-pointer'}`}
+        style={{ transform: 'scale(calc(1 / var(--pz-scale, 1)))' }}
+      >
+        {icon ? (
+          <img
+            src={icon}
+            width={22}
+            height={22}
+            alt=""
+            loading="lazy"
+            className="block drop-shadow-[0_0_2px_rgba(0,0,0,0.95)]"
+            style={found ? { filter: 'grayscale(1) brightness(0.85) drop-shadow(0 0 2px rgba(0,0,0,0.95))', opacity: 0.5 } : undefined}
+          />
+        ) : (
+          <div className="rounded-full border border-white/70" style={{ width: 10, height: 10, background: '#aaa', opacity: found ? 0.5 : 1 }} />
+        )}
+        {found && (
+          <span className="absolute -bottom-1 -right-1 grid h-3 w-3 place-items-center rounded-full border border-black/40 bg-[var(--color-good)] text-[#04222c]">
+            <Check size={9} strokeWidth={4} />
+          </span>
+        )}
+      </button>
+    </div>
+  )
+}
+
+/** Panneau « Collecte » : progression des effigies par type (save) et des notes, coches manuelles. */
+function CollectPanel({ prog, hasSave, showEffigies, effigyHere, relicFilter, onFilter, checksByItem, noteChecks, notesFoundHere, notesHere, hideFound, onHideFound, checkCount, onClear }: {
+  prog: CollectProgress
+  hasSave: boolean
+  showEffigies: boolean
+  effigyHere: Record<string, number>
+  relicFilter: string | null
+  onFilter: (item: string | null) => void
+  checksByItem: Record<string, number>
+  noteChecks: number
+  notesFoundHere: number
+  notesHere: number
+  hideFound: boolean
+  onHideFound: (v: boolean) => void
+  checkCount: number
+  onClear: () => void
+}) {
+  return (
+    <div className="mb-3 border border-[var(--color-border-soft)] bg-[var(--color-bg-soft)] p-3">
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-faint)]">Collecte :</span>
+        {prog.relicsKnown ? (
+          <span className="text-sm">
+            Effigies <strong className="tabular-nums">{prog.relicCount}</strong><span className="text-[var(--color-faint)]">/{RELIC_TOTAL}</span>
+            {prog.notesKnown && (
+              <>
+                {' '}· Notes <strong className="tabular-nums">{prog.notes.size}</strong><span className="text-[var(--color-faint)]">/{NOTE_TOTAL}</span>
+              </>
+            )}
+            <span className="text-xs text-[var(--color-faint)]"> (d'après ta save)</span>
+          </span>
+        ) : (
+          <span className="text-xs text-[var(--color-faint)]">
+            {hasSave ? 'Réimporte ta partie (« Ma partie ») pour lire tes effigies et notes.' : 'Importe ta partie (« Ma partie ») pour lire tes effigies et notes ramassées.'}
+          </span>
+        )}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs">
+            <input type="checkbox" checked={hideFound} onChange={(e) => onHideFound(e.target.checked)} className="h-3.5 w-3.5 accent-[var(--color-brand)]" />
+            <EyeOff size={13} /> Masquer les trouvées
+          </label>
+          {checkCount > 0 && (
+            <button className="chip border border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-bad)]" onClick={onClear} title="Effacer toutes tes coches de cette partie">
+              <Eraser size={12} /> Effacer mes coches ({checkCount})
+            </button>
+          )}
+        </div>
+      </div>
+
+      {showEffigies && (
+        <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {RELIC_TYPES.map((r) => {
+            const total = RELIC_TOTALS[r.item] ?? 0
+            const got = prog.relicsByItem[r.item] ?? 0
+            const done = prog.completeItems.has(r.item)
+            const on = relicFilter === r.item
+            const here = effigyHere[r.item] ?? 0
+            const ticked = checksByItem[r.item] ?? 0
+            return (
+              <button
+                key={r.item}
+                onClick={() => onFilter(on ? null : r.item)}
+                title={on ? 'Afficher toutes les statues' : `N'afficher que les statues de ce type${here ? '' : ' (aucune sur cette carte)'}`}
+                className={`flex items-center gap-2 border px-2 py-1.5 text-left transition-colors ${
+                  on ? 'border-[var(--color-brand)] bg-[color-mix(in_srgb,var(--color-brand)_12%,transparent)]' : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-brand)]'
+                } ${here ? '' : 'opacity-60'}`}
+              >
+                <img src={relicIcon(r.item)} width={26} height={26} alt="" className="shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-xs font-bold">{RELIC_NAMES[r.item] ?? r.item}</span>
+                    <span className={`shrink-0 text-xs font-bold tabular-nums ${done ? 'text-[var(--color-good)]' : ''}`}>
+                      {prog.relicsKnown ? <>{got}<span className="font-normal text-[var(--color-faint)]">/{total}</span></> : total}
+                      {done && <Check size={11} className="ml-0.5 inline" strokeWidth={3} />}
+                    </span>
+                  </span>
+                  <span className="flex items-baseline justify-between gap-2 text-[10px] text-[var(--color-faint)]">
+                    <span className="truncate">{r.bonus}</span>
+                    <span className="shrink-0">{here === total ? '' : here ? `${here} ici` : 'autre carte'}{ticked ? `${here === total ? '' : ' · '}${ticked} cochée${ticked > 1 ? 's' : ''}` : ''}</span>
+                  </span>
+                  {prog.relicsKnown && total > 0 && (
+                    <span className="mt-0.5 block h-1 overflow-hidden rounded-full bg-[var(--color-surface-3)]">
+                      <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (got / total) * 100)}%`, background: done ? 'var(--color-good)' : 'var(--color-brand)' }} />
+                    </span>
+                  )}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      <p className="mt-2 flex items-start gap-1.5 text-[11px] text-[var(--color-faint)]">
+        <Info size={13} className="mt-px shrink-0" />
+        <span>
+          Ta save dit combien de statues de chaque type tu as ramassées, mais pas lesquelles : clique sur une statue de la carte pour la cocher
+          (mémorisé dans PalGuide, pour cette partie). Un type terminé est coché d'office.
+          {notesHere > 0 && (prog.notesKnown
+            ? ` Les notes lues sont reconnues automatiquement (${notesFoundHere}/${notesHere} sur cette carte${noteChecks ? `, ${noteChecks} cochée${noteChecks > 1 ? 's' : ''} à la main` : ''}).`
+            : ' Les notes se cochent aussi d\'un clic.')}
+        </span>
+      </p>
+    </div>
+  )
+}
+
 export function MapPage() {
-  const { importedSave, selectedPlayerUid } = useStore()
+  const { importedSave, selectedPlayerUid, mapChecks, toggleMapCheck, clearMapChecks } = useStore()
   const [params, setParams] = useSearchParams()
   const mapId: MapId = params.get('carte') === PARAM.tree ? 'tree' : 'palpagos'
   const map = MAPS.find((m) => m.id === mapId) ?? MAPS[0]
@@ -133,6 +286,32 @@ export function MapPage() {
   const unlockedSet = useMemo(() => fastTravelUnlocked(importedSave, selectedPlayerUid), [importedSave, selectedPlayerUid])
   const unlockedOn = (m: GameMap) => m.fastTravel.filter((f) => unlockedSet.has(f.guid)).length
   const bases = useMemo(() => basesFromImport(importedSave).map((b) => toFraction(map.bounds, b.x, b.y)).filter(inside), [importedSave, map])
+
+  // Collecte : effigies par type (save) + notes lues (save) + coches manuelles (par partie)
+  const player = useMemo(() => playerOf(importedSave, selectedPlayerUid), [importedSave, selectedPlayerUid])
+  const prog = useMemo(() => collectProgress(player?.progress), [player])
+  const scope = checkScope(importedSave, selectedPlayerUid)
+  const checks = useMemo(() => new Set(mapChecks[scope] ?? []), [mapChecks, scope])
+  const [hideFound, setHideFound] = useState(false)
+  const [relicFilter, setRelicFilter] = useState<string | null>(null)
+  const effigyAuto = (e: Poi) => !!e.t && prog.completeItems.has(e.t)
+  const noteAuto = (e: Poi) => !!e.k && prog.notes.has(e.k)
+  const effigyFound = (e: Poi) => effigyAuto(e) || checks.has(pointId('effigy', e))
+  const noteFound = (e: Poi) => noteAuto(e) || checks.has(pointId('note', e))
+  const effigyHere = useMemo(() => {
+    const c: Record<string, number> = {}
+    for (const e of map.poi.effigy ?? []) if (e.t) c[e.t] = (c[e.t] ?? 0) + 1
+    return c
+  }, [map])
+  // Coches de CETTE carte (le bouton « Effacer » reste global à la partie)
+  const checksByItem = useMemo(() => {
+    const c: Record<string, number> = {}
+    for (const e of map.poi.effigy ?? []) if (e.t && checks.has(pointId('effigy', e))) c[e.t] = (c[e.t] ?? 0) + 1
+    return c
+  }, [checks, map])
+  const noteChecks = useMemo(() => (map.poi.note ?? []).filter((e) => !noteAuto(e) && checks.has(pointId('note', e))).length, [checks, map, prog])
+  const notesHere = map.poi.note?.length ?? 0
+  const notesFoundHere = (map.poi.note ?? []).filter(noteAuto).length
 
   const poiMeta = DATA.poiMeta.filter((m) => (map.poi[m.id]?.length ?? 0) > 0)
   const activePoiCount = poiMeta.filter((m) => active.has(m.id)).reduce((n, m) => n + map.poi[m.id].length, 0)
@@ -158,7 +337,7 @@ export function MapPage() {
       <PageHeader
         eyebrow="Carte"
         title="Carte interactive"
-        subtitle="Palpagos et l'Arbre-Monde : voyage rapide, boss, tes bases, coffres, œufs, effigies, donjons, PNJ, arbres à fruits… Active les calques."
+        subtitle="Palpagos et l'Arbre-Monde : voyage rapide, boss, tes bases, coffres, œufs, effigies et notes à cocher, donjons, PNJ, arbres à fruits… Active les calques."
       />
 
       <div className="mb-3 flex flex-wrap gap-2">
@@ -241,13 +420,60 @@ export function MapPage() {
           {activePoiCount > 4000 && <span className="text-[10px] text-[var(--color-warn)]">Beaucoup de marqueurs actifs — le zoom peut ralentir.</span>}
         </div>
 
+        {(active.has('effigy') || active.has('note')) && (
+          <CollectPanel
+            prog={prog}
+            hasSave={known}
+            showEffigies={active.has('effigy')}
+            effigyHere={effigyHere}
+            relicFilter={relicFilter}
+            onFilter={setRelicFilter}
+            checksByItem={checksByItem}
+            noteChecks={noteChecks}
+            notesFoundHere={notesFoundHere}
+            notesHere={notesHere}
+            hideFound={hideFound}
+            onHideFound={setHideFound}
+            checkCount={checks.size}
+            onClear={() => { if (window.confirm('Effacer toutes tes coches d\'effigies et de notes pour cette partie ?')) clearMapChecks(scope) }}
+          />
+        )}
+
         <PanZoom key={mapId} height="74vh">
           <div className="relative select-none" style={{ width: BASE_W }}>
             <img src={map.image} alt={`Carte : ${map.label}`} draggable={false} style={{ width: BASE_W, height: 'auto', display: 'block' }} />
             {/* POI (calques paldb) */}
-            {poiMeta.filter((m) => active.has(m.id)).map((m) =>
-              map.poi[m.id].map((e, i) => <PoiMarker key={`${m.id}${i}`} e={e} icon={m.icon} color={POI_COLOR[m.id] ?? '#aaa'} />),
-            )}
+            {poiMeta.filter((m) => active.has(m.id)).map((m) => {
+              if (m.id === 'effigy') {
+                return map.poi.effigy.map((e, i) => {
+                  if (relicFilter && e.t !== relicFilter) return null
+                  const found = effigyFound(e)
+                  if (found && hideFound) return null
+                  const auto = effigyAuto(e)
+                  const r = e.t ? RELIC_BY_ITEM.get(e.t) : undefined
+                  const status = auto ? 'toutes les statues de ce type sont ramassées (save)' : found ? 'cochée — clic pour décocher' : 'clic pour la cocher comme trouvée'
+                  return (
+                    <CollectMarker key={`ef${i}`} e={e} icon={e.t ? relicIcon(e.t) : m.icon} found={found} auto={auto}
+                      title={`${e.n ?? 'Effigie'}${r ? ` · ${r.bonus}` : ''}\n${status}`}
+                      onToggle={() => toggleMapCheck(scope, pointId('effigy', e))} />
+                  )
+                })
+              }
+              if (m.id === 'note') {
+                return map.poi.note.map((e, i) => {
+                  const found = noteFound(e)
+                  if (found && hideFound) return null
+                  const auto = noteAuto(e)
+                  const status = auto ? 'lue (save)' : found ? 'cochée — clic pour décocher' : 'clic pour la cocher comme lue'
+                  return (
+                    <CollectMarker key={`nt${i}`} e={e} icon={m.icon} found={found} auto={auto}
+                      title={`${e.n ?? 'Note'}\n${status}`}
+                      onToggle={() => toggleMapCheck(scope, pointId('note', e))} />
+                  )
+                })
+              }
+              return map.poi[m.id].map((e, i) => <PoiMarker key={`${m.id}${i}`} e={e} icon={m.icon} color={POI_COLOR[m.id] ?? '#aaa'} />)
+            })}
             {/* Voyage rapide (état save) */}
             {active.has('fasttravel') && map.fastTravel.map((f) => <FTMarker key={f.guid} f={f} known={known} unlocked={unlockedSet.has(f.guid)} />)}
             {/* Tours de boss / boss de l'Arbre-Monde */}
@@ -282,7 +508,7 @@ export function MapPage() {
         </PanZoom>
 
         <p className="mt-2 text-[11px] text-[var(--color-faint)]">
-          Molette : zoom · Glisser : déplacer · Survole un marqueur pour son nom.{' '}
+          Molette : zoom · Glisser : déplacer · Survole un marqueur pour son nom, clique sur une effigie ou une note pour la cocher.{' '}
           {known ? 'Voyage rapide : icône pleine = débloqué, grisée = verrouillé.' : 'Importe ta partie (« Ma partie ») pour tes points débloqués et tes bases.'}{' '}
           Fonds de carte et voyage rapide : PalworldSaveTools (MIT) · points d'intérêt et apparitions : paldb.cc.
         </p>

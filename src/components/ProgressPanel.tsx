@@ -18,6 +18,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { paldeckEntries, dexProgressOf } from '../lib/progress'
 import { towerBosses, defeatsOf } from '../lib/towerBosses'
+import { collectProgress, RELIC_TOTAL, NOTE_TOTAL } from '../lib/collectibles'
 import type { SavePlayer, SaveRecruit } from '../lib/types'
 
 /** Progression du personnage : Paldex, captures, collectes, boss, exploration. */
@@ -37,11 +38,24 @@ export function ProgressPanel({ player, recruits }: { player: SavePlayer; recrui
   const pct = total ? Math.round((dex.registeredEntries / total) * 100) : 0
   const beaten = towerBosses.filter((b) => defeatsOf(progress, b.key).length > 0).length
   const recruited = new Set(recruits.map((r) => r.bossKey)).size
+  const collect = collectProgress(progress)
 
   const tiles: { icon: LucideIcon; label: string; value: number | string; to?: string; title?: string }[] = [
     { icon: Target, label: 'Captures', value: dex.totalCaptures, title: 'Captures totales (humains compris)' },
-    { icon: Gem, label: 'Effigies', value: progress.relics, title: 'Effigies récupérées sur la carte' },
-    { icon: ScrollText, label: 'Notes', value: progress.notes, title: 'Notes et journaux trouvés' },
+    {
+      icon: Gem,
+      label: 'Effigies',
+      value: collect.relicsKnown ? `${progress.relics}/${RELIC_TOTAL}` : progress.relics,
+      to: '/carte',
+      title: 'Statues de Pal ramassées, tous types confondus — détail par type et coches sur la carte',
+    },
+    {
+      icon: ScrollText,
+      label: 'Notes',
+      value: collect.notesKnown ? `${collect.notes.size}/${NOTE_TOTAL}` : progress.notes,
+      to: '/carte',
+      title: 'Notes et journaux lus — repérés sur la carte',
+    },
     { icon: Skull, label: 'Alphas vaincus', value: progress.alphas, title: 'Boss alpha du monde vaincus (au moins une fois)' },
     { icon: Crown, label: 'Boss de tour', value: `${beaten}/${towerBosses.length}`, to: '/boss', title: `${recruited} boss recruté(s)` },
     { icon: Castle, label: 'Donjons', value: progress.dungeons, title: 'Donjons terminés' },

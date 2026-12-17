@@ -220,6 +220,26 @@ def _true_count(record_data, field):
     return sum(1 for v in _record_map(record_data, field).values() if v in (True, 1))
 
 
+def _relics_by_type(record_data):
+    """Effigies ramassées par type de bonus (RelicObtainForInstanceFlagByType, 1.0+).
+
+    "CapturePower" -> n (Lifmunk), "SwimSpeed" -> n (Pengullet)… L'ancienne map
+    RelicObtainForInstanceFlag ne compte plus que les statues de Lifmunk.
+    """
+    out = {}
+    try:
+        for e in scalar(record_data["RelicObtainForInstanceFlagByType"]).get("values", []):
+            t = scalar(e.get("Type"))
+            flags = scalar(e.get("Flags"))
+            if not isinstance(t, str) or not isinstance(flags, list):
+                continue
+            t = t.split("::")[-1]
+            out[t] = out.get(t, 0) + sum(1 for f in flags if scalar(f.get("value")) in (True, 1))
+    except Exception:
+        pass
+    return out
+
+
 def quest_names(sd, field):
     """Noms des missions : tableau de noms (terminées) ou de structs QuestName (en cours)."""
     out = []
@@ -245,6 +265,7 @@ def _extract_progress(sd, rec):
     """Progression du joueur (save joueur) : Paldex, captures, boss de tour, missions, collectes."""
     ints = lambda field: {k: v for k, v in _record_map(rec, field).items()
                           if isinstance(v, int) and not isinstance(v, bool)}
+    relics_by_type = _relics_by_type(rec)
     return {
         # "GrassBoss_Normal" -> nb de victoires (difficultés : Normal, Hard, …)
         "towerBoss": ints("TowerBossDefeatCount"),
@@ -254,8 +275,12 @@ def _extract_progress(sd, rec):
         "paldeck": [k for k, v in _record_map(rec, "PaldeckUnlockFlag").items() if v in (True, 1)],
         "captures": ints("PalCaptureCount"),
         "captureBonus": ints("PalCaptureBonusCount"),
-        "relics": _true_count(rec, "RelicObtainForInstanceFlag"),
+        # total toutes statues confondues (1.0+ : par type), sinon l'ancienne map (Lifmunk)
+        "relics": sum(relics_by_type.values()) if relics_by_type else _true_count(rec, "RelicObtainForInstanceFlag"),
+        "relicsByType": relics_by_type,
         "notes": _true_count(rec, "NoteObtainForInstanceFlag"),
+        # identifiants des notes lues (ex. "Day5", "VikingBoss1") = image T_Note_<id> de paldb
+        "noteKeys": [k for k, v in _record_map(rec, "NoteObtainForInstanceFlag").items() if v in (True, 1)],
         "alphas": _true_count(rec, "NormalBossDefeatFlag"),
         "areas": _true_count(rec, "FindAreaFlagMap"),
         "fish": sum(v for v in ints("FishingCountMap").values()),
@@ -301,6 +326,114 @@ def status_points(sp):
     except Exception:
         pass
     return out
+
+
+def _int_field(sp, name):
+    v = scalar(sp.get(name, {}))
+    return v if isinstance(v, int) and not isinstance(v, bool) else 0
+
+
+def pal_record(sp, instance_id, owner, location):
+    """SaveParameter d'un Pal (monde ou Boîte à Pals globale) -> dict exporté, None si emplacement vide."""
+    cid = scalar(sp.get("CharacterID", {}))
+    if not isinstance(cid, str) or not cid or cid == "None":
+        return None
+
+    g = scalar(sp.get("Gender", {}))
+    gender = "male" if isinstance(g, str) and g.endswith("Male") else (
+        "female" if isinstance(g, str) and g.endswith("Female") else None
+    )
+
+    passives = []
+    psl = sp.get("PassiveSkillList")
+    if psl:
+        try:
+            passives = list(scalar(psl)["values"])
+        except Exception:
+            passives = []
+
+    active_skills = []
+    ew = sp.get("EquipWaza")
+    if ew:
+        try:
+            active_skills = [str(w).replace("EPalWazaID::", "") for w in scalar(ew)["values"]]
+        except Exception:
+            active_skills = []
+
+    nick = scalar(sp.get("NickName", {}))
+    lvl_v = scalar(sp.get("Level", {}))
+
+    # Rang de condensation -> etoiles (0..4). Champ "Rank" (1..5), souvent absent si 0 etoile.
+    rank_v = scalar(sp.get("Rank", {}))
+    stars = (rank_v - 1) if isinstance(rank_v, int) else 0
+    stars = max(0, min(4, stars))
+
+    species, is_boss = resolve_species(cid)
+    # PNJ unique recruté (ex. boss de tour : UniqueNPCID = "GrassBoss" pour Zoe)
+    unique_npc = scalar(sp.get("UniqueNPCID", {})) if "UniqueNPCID" in sp else None
+    return {
+        "instanceId": instance_id,
+        "characterId": cid,
+        "uniqueNpcId": unique_npc if isinstance(unique_npc, str) and unique_npc not in ("", "None") else None,
+        "species": species,
+        "isBoss": is_boss,
+        "gender": gender,
+        "level": lvl_v if isinstance(lvl_v, int) else 1,
+        "stars": stars,
+        "nickname": nick if isinstance(nick, str) else None,
+        "iv": {
+            "hp": _int_field(sp, "Talent_HP"),
+            "melee": _int_field(sp, "Talent_Melee"),
+            "shot": _int_field(sp, "Talent_Shot"),
+            "defense": _int_field(sp, "Talent_Defense"),
+        },
+        # Confiance (FriendshipPoint, IntProperty) : absent = 0
+        "trust": _int_field(sp, "FriendshipPoint"),
+        # âmes de Pal (Statue du Pouvoir) : Rank_* (octets 0..20), absents si 0
+        "souls": {
+            "hp": _int_field(sp, "Rank_HP"),
+            "atk": _int_field(sp, "Rank_Attack"),
+            "def": _int_field(sp, "Rank_Defence"),
+            "work": _int_field(sp, "Rank_CraftSpeed"),
+        },
+        "passives": passives,
+        "activeSkills": active_skills,
+        "ownerUid": owner,
+        "location": location,
+    }
+
+
+def _ticks_to_ms(t):
+    """DateTime Unreal (ticks de 100 ns depuis l'an 1) -> millisecondes Unix."""
+    return (t - 621355968000000000) // 10000 if isinstance(t, int) and t > 621355968000000000 else None
+
+
+def extract_global(gps_path):
+    """Boîte à Pals globale (GlobalPalStorage.sav, partagée par tous les mondes du compte).
+
+    SaveParameterArray : un emplacement par case (960 en 1.0), vide si CharacterID = None.
+    Depuis la 1.1, elle peut aussi contenir des humains.
+    """
+    g = read_gvas(gps_path)
+    arr = g.properties["SaveParameterArray"]["value"]["values"]
+    pals = []
+    for idx, e in enumerate(arr):
+        try:
+            sp = e["SaveParameter"]["value"]
+        except Exception:
+            continue
+        # InstanceId = struct PalInstanceID { PlayerUId, InstanceId }
+        iid = scalar(e.get("InstanceId"))
+        iid = guid_str(iid.get("InstanceId")) if isinstance(iid, dict) else guid_str(iid)
+        rec = pal_record(sp, iid, None, "global")
+        if not rec:
+            continue
+        rec["slot"] = idx
+        owned = _ticks_to_ms(scalar(sp.get("OwnedTime"))) if "OwnedTime" in sp else None
+        if owned:
+            rec["ownedAt"] = owned
+        pals.append(rec)
+    return {"slots": len(arr), "pals": pals}
 
 
 def extract(level_path, player_paths):
@@ -378,68 +511,9 @@ def extract(level_path, player_paths):
             "palbox" if cont and cont == pc.get("palbox") else "base"
         )
 
-        g = scalar(sp.get("Gender", {}))
-        gender = "male" if isinstance(g, str) and g.endswith("Male") else (
-            "female" if isinstance(g, str) and g.endswith("Female") else None
-        )
-
-        passives = []
-        psl = sp.get("PassiveSkillList")
-        if psl:
-            try:
-                passives = list(scalar(psl)["values"])
-            except Exception:
-                passives = []
-
-        active_skills = []
-        ew = sp.get("EquipWaza")
-        if ew:
-            try:
-                active_skills = [str(w).replace("EPalWazaID::", "") for w in scalar(ew)["values"]]
-            except Exception:
-                active_skills = []
-
-        nick = scalar(sp.get("NickName", {}))
-        lvl_v = scalar(sp.get("Level", {}))
-
-        # Rang de condensation -> etoiles (0..4). Champ "Rank" (1..5), souvent absent si 0 etoile.
-        rank_v = scalar(sp.get("Rank", {}))
-        stars = (rank_v - 1) if isinstance(rank_v, int) else 0
-        stars = max(0, min(4, stars))
-
-        species, is_boss = resolve_species(cid)
-        # PNJ unique recruté (ex. boss de tour : UniqueNPCID = "GrassBoss" pour Zoe)
-        unique_npc = scalar(sp.get("UniqueNPCID", {})) if "UniqueNPCID" in sp else None
-        pals.append({
-            "instanceId": guid_str(e["key"].get("InstanceId")),
-            "characterId": cid,
-            "uniqueNpcId": unique_npc if isinstance(unique_npc, str) and unique_npc not in ("", "None") else None,
-            "species": species,
-            "isBoss": is_boss,
-            "gender": gender,
-            "level": lvl_v if isinstance(lvl_v, int) else 1,
-            "stars": stars,
-            "nickname": nick if isinstance(nick, str) else None,
-            "iv": {
-                "hp": scalar(sp.get("Talent_HP", {})) if isinstance(scalar(sp.get("Talent_HP", {})), int) else 0,
-                "melee": scalar(sp.get("Talent_Melee", {})) if isinstance(scalar(sp.get("Talent_Melee", {})), int) else 0,
-                "shot": scalar(sp.get("Talent_Shot", {})) if isinstance(scalar(sp.get("Talent_Shot", {})), int) else 0,
-                "defense": scalar(sp.get("Talent_Defense", {})) if isinstance(scalar(sp.get("Talent_Defense", {})), int) else 0,
-            },
-            # Confiance (FriendshipPoint, IntProperty) : absent = 0
-            "trust": scalar(sp.get("FriendshipPoint", {})) if isinstance(scalar(sp.get("FriendshipPoint", {})), int) else 0,
-            # âmes de Pal (Statue du Pouvoir) : Rank_* (octets 0..20), absents si 0
-            "souls": {
-                "hp": scalar(sp.get("Rank_HP", {})) if isinstance(scalar(sp.get("Rank_HP", {})), int) else 0,
-                "atk": scalar(sp.get("Rank_Attack", {})) if isinstance(scalar(sp.get("Rank_Attack", {})), int) else 0,
-                "def": scalar(sp.get("Rank_Defence", {})) if isinstance(scalar(sp.get("Rank_Defence", {})), int) else 0,
-                "work": scalar(sp.get("Rank_CraftSpeed", {})) if isinstance(scalar(sp.get("Rank_CraftSpeed", {})), int) else 0,
-            },
-            "passives": passives,
-            "activeSkills": active_skills,
-            "ownerUid": owner,
-            "location": location,
-        })
+        rec = pal_record(sp, guid_str(e["key"].get("InstanceId")), owner, location)
+        if rec:
+            pals.append(rec)
 
     return {
         "meta": {"world": os.path.basename(os.path.dirname(level_path)), "palCount": len(pals)},
@@ -464,10 +538,22 @@ def extract(level_path, player_paths):
 
 
 def main():
-    if len(sys.argv) < 2:
-        sys.stderr.write("USAGE: python import_save.py <level.gvas> [players...]\n")
+    args = sys.argv[1:]
+    gps = None
+    if "--gps" in args:
+        i = args.index("--gps")
+        gps = args[i + 1] if i + 1 < len(args) else None
+        del args[i:i + 2]
+    if not args:
+        sys.stderr.write("USAGE: python import_save.py <level.gvas> [players...] [--gps GlobalPalStorage.gvas]\n")
         sys.exit(2)
-    out = extract(sys.argv[1], sys.argv[2:])
+    out = extract(args[0], args[1:])
+    # Boîte à Pals globale : facultative, ne fait jamais échouer l'import du monde
+    if gps:
+        try:
+            out["globalBox"] = extract_global(gps)
+        except Exception as e:
+            out["globalBox"] = {"error": str(e)[:300]}
     # Écrit en UTF-8 brut (indépendant de l'encodage console Windows)
     sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8"))
 

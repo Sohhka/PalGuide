@@ -1,13 +1,14 @@
 import { palByKey } from '../data'
 import { recruitOf } from './towerBosses'
-import type { ImportedPal, ImportedSave, PalLocation, SaveBase, SavePlayer, SaveRecruit } from './types'
+import type { GlobalBox, ImportedPal, ImportedSave, PalLocation, SaveBase, SavePlayer, SaveRecruit } from './types'
 
-const LOCATION_ORDER: Record<PalLocation, number> = { party: 0, palbox: 1, base: 2 }
+const LOCATION_ORDER: Record<PalLocation, number> = { party: 0, palbox: 1, base: 2, global: 3 }
 
 export const LOCATION_LABEL: Record<PalLocation, string> = {
   party: 'Équipe',
   palbox: 'Boîte à Pals',
   base: 'Base',
+  global: 'Boîte globale',
 }
 
 /** Points de statut du joueur : nom on-disk (japonais) -> libellé FR. */
@@ -35,10 +36,14 @@ export const STATUS_LABEL_FR: Record<string, string> = {
 export const STATUS_ORDER = ['最大HP', '最大SP', '攻撃力', '所持重量', '捕獲率', '作業速度']
 export const statusLabel = (jp: string) => STATUS_LABEL_FR[jp] ?? jp
 
+type RawPal = RawImport['pals'][number]
+
 interface RawImport {
   meta: { world: string; palCount: number }
   players: SavePlayer[]
   bases?: SaveBase[]
+  /** Boîte à Pals globale (absente : pas de GlobalPalStorage.sav à côté du monde) */
+  globalBox?: { slots: number; pals: (RawImport['pals'][number] & { slot?: number; ownedAt?: number })[] } | { error: string } | null
   pals: {
     instanceId: string | null
     characterId?: string
@@ -85,6 +90,7 @@ export function resolveImport(raw: RawImport): ImportedSave {
         (palByKey.get(a.palKey!)?.name || '').localeCompare(palByKey.get(b.palKey!)?.name || ''),
     )
 
+  const gb = raw.globalBox
   return {
     world: raw.meta.world,
     importedAt: Date.now(),
@@ -92,6 +98,28 @@ export function resolveImport(raw: RawImport): ImportedSave {
     pals,
     bases: Array.isArray(raw.bases) ? raw.bases : [],
     recruits,
+    globalBox: gb && 'pals' in gb ? resolveGlobalBox(gb.slots, gb.pals) : null,
+    ...(gb && 'error' in gb ? { globalBoxError: gb.error } : {}),
+  }
+}
+
+/** Boîte à Pals globale : Pals reconnus d'un côté, humains (1.1) de l'autre. */
+function resolveGlobalBox(slots: number, raw: (RawPal & { slot?: number; ownedAt?: number })[]): GlobalBox {
+  const all: ImportedPal[] = raw.map(({ uniqueNpcId, ...p }) => {
+    const palKey = palByKey.has(p.species) ? p.species : null
+    return {
+      ...p,
+      stars: typeof p.stars === 'number' ? Math.max(0, Math.min(4, p.stars)) : 0,
+      palKey,
+      // gardé pour reconnaître un boss de tour humain (ex. Zoe = « GrassBoss »)
+      ...(palKey ? {} : { uniqueNpcId: uniqueNpcId ?? null }),
+    }
+  })
+  const byLevel = (a: ImportedPal, b: ImportedPal) => b.level - a.level || (a.slot ?? 0) - (b.slot ?? 0)
+  return {
+    slots,
+    pals: all.filter((p) => p.palKey).sort(byLevel),
+    humans: all.filter((p) => !p.palKey).sort(byLevel),
   }
 }
 

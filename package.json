@@ -1,7 +1,7 @@
 {
   "name": "palguide",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "description": "PalGuide — compagnon Palworld 1.1 : Paldex, Breeding, Boss de tour, Capture, Team Builder, éditeur de save (FR)",
   "author": "PalGuide",

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Upload,
   Loader2,
@@ -20,6 +21,9 @@ import {
   LockOpen,
   Boxes,
   Sliders,
+  Globe,
+  User,
+  Crown,
 } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { PalIcon } from '../components/PalIcon'
@@ -36,14 +40,16 @@ import { WorldChestsModal } from '../components/WorldChestsModal'
 import { RenameWorldModal } from '../components/RenameWorldModal'
 import { WorldOptionsModal } from '../components/WorldOptionsModal'
 import { ProgressPanel } from '../components/ProgressPanel'
-import { palByKey } from '../data'
+import { palByKey, passives } from '../data'
+import humanNames from '../data/humans.json'
+import { PassiveChip } from '../components/PassivePicker'
 import { useStore } from '../store/useStore'
 import { resolveImport, LOCATION_LABEL, ivTotal, palsOfPlayer, recruitsOf } from '../lib/savedata'
-import { duoOf } from '../lib/towerBosses'
+import { duoOf, recruitOf, towerBosses } from '../lib/towerBosses'
 import { palMatches } from '../lib/pal-helpers'
-import type { ImportedPal, PalLocation, Pal } from '../lib/types'
+import type { GlobalBox, ImportedPal, ImportedSave, PalLocation, Pal } from '../lib/types'
 
-const LOC_ICON: Record<PalLocation, typeof Users> = { party: Swords, palbox: Box, base: Home }
+const LOC_ICON: Record<PalLocation, typeof Users> = { party: Swords, palbox: Box, base: Home, global: Globe }
 
 export function DataImportPage() {
   const { importedSave, setImportedSave, clearImportedSave, selectedPlayerUid, setSelectedPlayerUid,
@@ -69,6 +75,11 @@ export function DataImportPage() {
   const [renaming, setRenaming] = useState(false)
   const [worldOpts, setWorldOpts] = useState(false)
   const [restoring, setRestoring] = useState(false)
+  // Onglet : Pals du monde importé, ou Boîte à Pals globale (?vue=globale)
+  const [params, setParams] = useSearchParams()
+  const view: 'world' | 'global' = params.get('vue') === 'globale' ? 'global' : 'world'
+  const setView = (v: 'world' | 'global') =>
+    setParams((p) => { const n = new URLSearchParams(p); if (v === 'global') n.set('vue', 'globale'); else n.delete('vue'); return n }, { replace: true })
 
   const currentPlayer = useMemo(
     () => importedSave?.players.find((p) => p.uid === selectedPlayerUid) ?? importedSave?.players[0] ?? null,
@@ -115,7 +126,7 @@ export function DataImportPage() {
   const myPals = useMemo(() => palsOfPlayer(importedSave, selectedPlayerUid), [importedSave, selectedPlayerUid])
 
   const counts = useMemo(() => {
-    const c = { party: 0, palbox: 0, base: 0 }
+    const c: Record<PalLocation, number> = { party: 0, palbox: 0, base: 0, global: 0 }
     for (const p of myPals) c[p.location]++
     return c
   }, [myPals])
@@ -141,7 +152,7 @@ export function DataImportPage() {
       <PageHeader
         eyebrow="Ma partie"
         title="Données & import"
-        subtitle="Charge le fichier de sauvegarde de ta partie Palworld pour récupérer tes Pals (équipe, boîte, base) avec leurs niveaux, IVs et passifs."
+        subtitle="Charge le fichier de sauvegarde de ta partie Palworld pour récupérer tes Pals (équipe, boîte, base et Boîte à Pals globale) avec leurs niveaux, IVs et passifs."
         actions={
           importedSave ? (
             <div className="flex flex-wrap gap-2">
@@ -316,6 +327,12 @@ export function DataImportPage() {
         <>
           {currentPlayer && <ProgressPanel player={currentPlayer} recruits={recruitsOf(importedSave, currentPlayer.uid)} />}
 
+          <ViewTabs view={view} onChange={setView} worldCount={myPals.length} globalBox={importedSave.globalBox} />
+
+          {view === 'global' ? (
+            <GlobalBoxSection save={importedSave} onOpen={setModalPal} />
+          ) : (
+          <>
           <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatCard icon={<Users size={16} />} label="Total Pals" value={myPals.length} accent />
             <StatCard icon={<Swords size={16} />} label="Équipe" value={counts.party} />
@@ -347,6 +364,8 @@ export function DataImportPage() {
               <ImportedPalRow key={p.instanceId ?? i} pal={p} onOpen={setModalPal} onEdit={canEdit ? setEditingPal : undefined} />
             ))}
           </div>
+          </>
+          )}
         </>
       )}
 
@@ -410,7 +429,7 @@ function IvBar({ label, value }: { label: string; value: number }) {
   )
 }
 
-function ImportedPalRow({ pal, onOpen, onEdit }: { pal: ImportedPal; onOpen: (p: Pal) => void; onEdit?: (p: ImportedPal) => void }) {
+function ImportedPalRow({ pal, onOpen, onEdit, showPassives = false }: { pal: ImportedPal; onOpen: (p: Pal) => void; onEdit?: (p: ImportedPal) => void; showPassives?: boolean }) {
   const p = pal.palKey ? palByKey.get(pal.palKey) : null
   if (!p) return null
   const LocIcon = LOC_ICON[pal.location]
@@ -436,6 +455,11 @@ function ImportedPalRow({ pal, onOpen, onEdit }: { pal: ImportedPal; onOpen: (p:
               <LocIcon size={11} /> {LOCATION_LABEL[pal.location]}
             </span>
           </div>
+          {showPassives && pal.passives.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1 text-[10px]">
+              {pal.passives.map((k) => <PassiveChip key={k} passiveKey={k} />)}
+            </div>
+          )}
         </div>
       </button>
       <div className="hidden shrink-0 flex-col gap-0.5 sm:flex">
@@ -449,6 +473,222 @@ function ImportedPalRow({ pal, onOpen, onEdit }: { pal: ImportedPal; onOpen: (p:
           <Pencil size={16} />
         </button>
       )}
+    </div>
+  )
+}
+
+const TAB_CLIP = 'polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%)'
+
+/** Onglets « Pals de ce monde » / « Boîte à Pals globale ». */
+function ViewTabs({ view, onChange, worldCount, globalBox }: {
+  view: 'world' | 'global'
+  onChange: (v: 'world' | 'global') => void
+  worldCount: number
+  globalBox: GlobalBox | null | undefined
+}) {
+  const globalCount = globalBox ? globalBox.pals.length + globalBox.humans.length : null
+  const tabs = [
+    { id: 'world' as const, label: 'Pals de ce monde', icon: Users, count: worldCount },
+    { id: 'global' as const, label: 'Boîte à Pals globale', icon: Globe, count: globalCount },
+  ]
+  return (
+    <div className="mb-4 flex flex-wrap gap-2">
+      {tabs.map((t) => {
+        const on = t.id === view
+        const Icon = t.icon
+        return (
+          <button
+            key={t.id}
+            onClick={() => onChange(t.id)}
+            style={{ clipPath: TAB_CLIP }}
+            className={`flex items-center gap-2 border px-5 py-2 text-sm font-bold transition-colors ${
+              on
+                ? 'border-[color-mix(in_srgb,var(--color-brand)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-brand)_15%,transparent)] text-[var(--color-brand)]'
+                : 'border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+            }`}
+          >
+            <Icon size={15} /> {t.label}
+            {t.count !== null && <span className="text-[11px] font-semibold opacity-75">{t.count}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+type GlobalKind = 'all' | 'alpha' | 'tower' | 'human'
+type GlobalSort = 'level' | 'iv' | 'name' | 'recent' | 'slot'
+
+const HUMAN_NAMES = humanNames as Record<string, string>
+
+/** Nom + icône d'un humain : boss de tour recruté (nom français) ou PNJ du jeu (nom anglais). */
+function humanInfo(p: ImportedPal): { name: string; icon: string | null; tower: boolean } {
+  const r = recruitOf(p)
+  const boss = r?.kind === 'human' ? towerBosses.find((b) => b.key === r.bossKey) : null
+  if (boss) return { name: boss.human, icon: boss.humanIcon, tower: true }
+  const cid = p.characterId ?? p.species
+  return { name: HUMAN_NAMES[cid] ?? HUMAN_NAMES[p.species] ?? cid, icon: null, tower: false }
+}
+
+function displayName(p: ImportedPal): string {
+  if (!p.palKey) return humanInfo(p).name
+  const duo = duoOf(p.characterId)
+  return duo ? duo.duo.name : (palByKey.get(p.palKey)?.name ?? p.species)
+}
+
+/** Vue « Boîte à Pals globale » : Pals et humains rangés dans GlobalPalStorage.sav (lecture seule). */
+function GlobalBoxSection({ save, onOpen }: { save: ImportedSave; onOpen: (p: Pal) => void }) {
+  const box = save.globalBox
+  const [q, setQ] = useState('')
+  const [kind, setKind] = useState<GlobalKind>('all')
+  const [sort, setSort] = useState<GlobalSort>('level')
+
+  const all = useMemo(() => (box ? [...box.pals, ...box.humans] : []), [box])
+  const filtered = useMemo(() => {
+    let list = all
+    if (kind === 'alpha') list = list.filter((p) => p.isBoss)
+    else if (kind === 'tower') list = list.filter((p) => recruitOf(p))
+    else if (kind === 'human') list = list.filter((p) => !p.palKey)
+    const needle = q.trim().toLowerCase()
+    if (needle) {
+      list = list.filter((p) => {
+        const pal = p.palKey ? palByKey.get(p.palKey) : null
+        return (pal && palMatches(pal, q)) ||
+          displayName(p).toLowerCase().includes(needle) ||
+          (p.nickname ?? '').toLowerCase().includes(needle) ||
+          p.passives.some((k) => (passives[k]?.name ?? k).toLowerCase().includes(needle))
+      })
+    }
+    const sorted = [...list]
+    if (sort === 'level') sorted.sort((a, b) => b.level - a.level)
+    else if (sort === 'iv') sorted.sort((a, b) => ivTotal(b.iv) - ivTotal(a.iv))
+    else if (sort === 'name') sorted.sort((a, b) => displayName(a).localeCompare(displayName(b), 'fr'))
+    else if (sort === 'recent') sorted.sort((a, b) => (b.ownedAt ?? 0) - (a.ownedAt ?? 0))
+    else sorted.sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0))
+    return sorted
+  }, [all, kind, q, sort])
+
+  if (box === undefined) {
+    return (
+      <div className="card flex items-start gap-2 p-4 text-sm text-[var(--color-muted)]">
+        <Info size={16} className="mt-0.5 shrink-0 text-[var(--color-brand)]" />
+        Réimporte ta partie (bouton « Actualiser maintenant » ou un nouvel import) : cet import a été fait avec une version de PalGuide qui ne lisait pas encore la Boîte à Pals globale.
+      </div>
+    )
+  }
+  if (!box) {
+    return (
+      <div className="card flex items-start gap-2 p-4 text-sm text-[var(--color-muted)]">
+        <Info size={16} className="mt-0.5 shrink-0 text-[var(--color-brand)]" />
+        {save.globalBoxError ? (
+          <span>La Boîte à Pals globale a été trouvée mais n'a pas pu être lue. <span className="block text-xs opacity-70">{save.globalBoxError}</span></span>
+        ) : (
+          <span>
+            Aucune Boîte à Pals globale à côté de ce monde. Le jeu crée le fichier <code className="rounded bg-[var(--color-bg-soft)] px-1">GlobalPalStorage.sav</code> dans
+            le dossier de ton compte (<code className="rounded bg-[var(--color-bg-soft)] px-1">SaveGames\&lt;SteamID&gt;</code>) dès que tu ranges un Pal dans une Boîte à Pals globale.
+            Les sauvegardes de serveur dédié n'en ont pas.
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  const used = box.pals.length + box.humans.length
+  const alphas = all.filter((p) => p.isBoss).length
+  const towers = all.filter((p) => recruitOf(p)).length
+  const kinds: { id: GlobalKind; label: string; n: number }[] = [
+    { id: 'all', label: 'Tout', n: used },
+    { id: 'alpha', label: 'Alphas', n: alphas },
+    { id: 'tower', label: 'Boss de tour', n: towers },
+    { id: 'human', label: 'Humains', n: box.humans.length },
+  ]
+
+  return (
+    <>
+      <p className="mb-3 flex items-start gap-1.5 text-xs text-[var(--color-faint)]">
+        <Info size={14} className="mt-0.5 shrink-0" />
+        Partagée par tous les mondes de ton compte : tu y retrouves ces Pals dans n'importe quelle partie, via une Boîte à Pals globale. Depuis la 1.1, elle accepte aussi les humains. Affichage en lecture seule.
+      </p>
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard icon={<Globe size={16} />} label="Pals" value={box.pals.length} accent />
+        <div className="card p-3">
+          <div className="flex items-center gap-1.5 text-xs text-[var(--color-faint)]"><Box size={16} />Cases occupées</div>
+          <div className="mt-1 text-2xl font-extrabold">{used}<span className="text-base font-bold text-[var(--color-faint)]"> / {box.slots}</span></div>
+        </div>
+        <StatCard icon={<Crown size={16} />} label="Alphas" value={alphas} />
+        <StatCard icon={<User size={16} />} label="Humains" value={box.humans.length} />
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[200px] flex-1">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-faint)]" />
+          <input className="input pl-9" placeholder="Rechercher (nom, surnom ou passif)…" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {kinds.filter((k) => k.id === 'all' || k.n > 0).map((k) => (
+            <button
+              key={k.id}
+              onClick={() => setKind(k.id)}
+              className={`chip border ${kind === k.id ? 'border-transparent bg-[var(--color-brand)] text-[#04222c]' : 'border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-muted)]'}`}
+            >
+              {k.label} · {k.n}
+            </button>
+          ))}
+        </div>
+        <select className="input w-auto" value={sort} onChange={(e) => setSort(e.target.value as GlobalSort)}>
+          <option value="level">Trier : Niveau</option>
+          <option value="iv">Trier : IVs</option>
+          <option value="name">Trier : Nom</option>
+          <option value="recent">Trier : Obtenus récemment</option>
+          <option value="slot">Trier : Ordre de la boîte</option>
+        </select>
+      </div>
+
+      <div className="mb-2 text-sm text-[var(--color-muted)]">{filtered.length} résultat{filtered.length > 1 ? 's' : ''}</div>
+      <div className="grid gap-2 lg:grid-cols-2">
+        {filtered.map((p, i) =>
+          p.palKey ? (
+            <ImportedPalRow key={p.instanceId ?? i} pal={p} onOpen={onOpen} showPassives />
+          ) : (
+            <HumanRow key={p.instanceId ?? i} p={p} />
+          ),
+        )}
+      </div>
+    </>
+  )
+}
+
+/** Humain de la Boîte à Pals globale (pas de fiche Pal : nom, niveau, IVs et passifs). */
+function HumanRow({ p }: { p: ImportedPal }) {
+  const h = humanInfo(p)
+  return (
+    <div className="flex items-center gap-3 border border-[var(--color-border)] bg-[var(--color-surface)] p-2.5">
+      <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-faint)]">
+        {h.icon ? <img src={h.icon} alt="" className="h-full w-full object-cover" /> : <User size={22} />}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="truncate font-bold">{p.nickname || h.name}</span>
+          {p.nickname && <span className="truncate text-xs text-[var(--color-faint)]">{h.name}</span>}
+          <span className="chip bg-[var(--color-surface-2)] text-[10px] text-[var(--rar-legendary)]">Humain</span>
+          {h.tower && <span className="chip bg-[var(--color-surface-2)] text-[10px] text-[var(--rar-epic)]">Boss de tour</span>}
+          {p.isBoss && !h.tower && <span className="chip bg-[var(--color-surface-2)] text-[10px] text-[var(--color-warn)]">Alpha</span>}
+        </div>
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="chip bg-[var(--color-surface-2)] text-[10px] text-[var(--color-muted)]">Niv. {p.level}</span>
+          {p.stars > 0 && <StarRow stars={p.stars} />}
+        </div>
+        {p.passives.length > 0 && (
+          <div className="mt-1 flex flex-wrap gap-1 text-[10px]">
+            {p.passives.map((k) => <PassiveChip key={k} passiveKey={k} />)}
+          </div>
+        )}
+      </div>
+      <div className="hidden shrink-0 flex-col gap-0.5 sm:flex">
+        <IvBar label="PV" value={p.iv.hp} />
+        <IvBar label="ATQ" value={p.iv.shot} />
+        <IvBar label="DÉF" value={p.iv.defense} />
+      </div>
     </div>
   )
 }

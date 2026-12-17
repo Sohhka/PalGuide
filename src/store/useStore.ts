@@ -65,6 +65,11 @@ interface AppState {
   addNote: (note: Omit<Note, 'id' | 'createdAt' | 'updatedAt'>) => string
   updateNote: (id: string, patch: Partial<Omit<Note, 'id' | 'createdAt'>>) => void
   deleteNote: (id: string) => void
+
+  // Carte : effigies / notes cochées à la main, par partie (« monde|joueur », ou « local » sans save)
+  mapChecks: Record<string, string[]>
+  toggleMapCheck: (scope: string, id: string) => void
+  clearMapChecks: (scope: string) => void
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
@@ -194,6 +199,19 @@ export const useStore = create<AppState>()(
           ),
         })),
       deleteNote: (id) => set((s) => ({ notes: s.notes.filter((n) => n.id !== id) })),
+
+      mapChecks: {},
+      toggleMapCheck: (scope, id) =>
+        set((s) => {
+          const cur = s.mapChecks[scope] ?? []
+          const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]
+          return { mapChecks: { ...s.mapChecks, [scope]: next } }
+        }),
+      clearMapChecks: (scope) =>
+        set((s) => {
+          const { [scope]: _drop, ...rest } = s.mapChecks
+          return { mapChecks: rest }
+        }),
     }),
     {
       name: 'palguide-v1',

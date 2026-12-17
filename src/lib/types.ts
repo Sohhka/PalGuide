@@ -124,7 +124,8 @@ export interface Meta {
 
 export type RarityTier = 'common' | 'rare' | 'epic' | 'legendary'
 
-export type PalLocation = 'party' | 'palbox' | 'base'
+/** emplacement d'un Pal ; « global » = Boîte à Pals globale (partagée par tous les mondes du compte) */
+export type PalLocation = 'party' | 'palbox' | 'base' | 'global'
 
 export interface ImportedPal {
   instanceId: string | null
@@ -144,6 +145,21 @@ export interface ImportedPal {
   activeSkills?: string[] // compétences actives équipées (assets, ex. "PowerBall")
   location: PalLocation
   ownerUid: string | null
+  /** Boîte à Pals globale : case (0..959) et date d'obtention (ms) */
+  slot?: number
+  ownedAt?: number
+  /** PNJ unique (boss de tour humain), conservé pour les humains de la Boîte à Pals globale */
+  uniqueNpcId?: string | null
+}
+
+/** Boîte à Pals globale (GlobalPalStorage.sav), lue à côté du monde importé. */
+export interface GlobalBox {
+  /** nombre de cases (960 en 1.0) */
+  slots: number
+  /** Pals (espèce reconnue) */
+  pals: ImportedPal[]
+  /** humains rangés dans la boîte (possible depuis la 1.1) : palKey = null */
+  humans: ImportedPal[]
 }
 
 export interface SaveBase {
@@ -181,8 +197,13 @@ export interface PlayerProgress {
   paldeck: string[]
   captures: Record<string, number>
   captureBonus: Record<string, number>
+  /** effigies ramassées, tous types confondus */
   relics: number
+  /** effigies par type de bonus (« CapturePower », « SwimSpeed »…) ; absent des imports antérieurs à la v1.2 */
+  relicsByType?: Record<string, number>
   notes: number
+  /** identifiants des notes lues (« Day5 », « VikingBoss1 »…) ; absent des imports antérieurs à la v1.2 */
+  noteKeys?: string[]
   alphas: number
   areas: number
   fish: number
@@ -215,4 +236,8 @@ export interface ImportedSave {
   recruits?: SaveRecruit[]
   /** chemin du Level.sav source (pour l'éditeur ; app de bureau uniquement) */
   levelPath?: string
+  /** Boîte à Pals globale : null = fichier absent, undefined = import antérieur à la v1.2 */
+  globalBox?: GlobalBox | null
+  /** message si la Boîte à Pals globale existe mais n'a pas pu être lue */
+  globalBoxError?: string
 }

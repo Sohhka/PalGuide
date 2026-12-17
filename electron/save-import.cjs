@@ -103,8 +103,26 @@ async function importSave(levelPath, scriptPath) {
       }
     }
 
-    const json = await runPython(scriptPath, [levelGvas, ...playerArgs])
-    return JSON.parse(json)
+    // Boîte à Pals globale : partagée par tous les mondes du compte, elle se trouve
+    // juste au-dessus du dossier du monde (SaveGames/<SteamID>/GlobalPalStorage.sav).
+    const extra = []
+    const gpsPath = path.join(path.dirname(worldDir), 'GlobalPalStorage.sav')
+    if (fs.existsSync(gpsPath)) {
+      try {
+        const g = await decompressToTemp(gpsPath, tmpDir)
+        temps.push(g)
+        extra.push('--gps', g)
+      } catch {
+        /* boîte globale illisible -> import du monde seul */
+      }
+    }
+
+    const json = await runPython(scriptPath, [levelGvas, ...playerArgs, ...extra])
+    const data = JSON.parse(json)
+    // Le script ne voit que des copies temporaires : le nom du monde (dossier de la save,
+    // stable d'un import à l'autre) est fixé ici.
+    if (data && data.meta) data.meta.world = path.basename(worldDir)
+    return data
   } finally {
     for (const t of temps) {
       try {
